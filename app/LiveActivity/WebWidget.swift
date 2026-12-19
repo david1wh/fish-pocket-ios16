@@ -39,9 +39,9 @@ private struct WebWidgetView: View {
             }
             .accessibilityLabel(Text("DeepSeek 官方网页"))
             .widgetAccentable()
-            .containerBackground(for: .widget) { Color.clear }
+            
         } else {
-            small.containerBackground(WidgetPalette.background, for: .widget)
+            small.background(WidgetPalette.background)
         }
     }
 

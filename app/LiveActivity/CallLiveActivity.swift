@@ -155,18 +155,26 @@ private struct CallButtons: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Button(intent: ToggleCallMuteIntent()) {
-                Label(state.muted ? "取消静音" : "静音", systemImage: state.muted ? "mic.slash.fill" : "mic.fill")
-                    .font(.subheadline.weight(.semibold))
+            if #available(iOS 17.0, *) {
+                Button(intent: ToggleCallMuteIntent()) {
+                    Label(state.muted ? "取消静音" : "静音", systemImage: state.muted ? "mic.slash.fill" : "mic.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: height)
+                }
+                .tint(.gray)
+                Button(intent: HangUpCallIntent()) {
+                    Label("结束", systemImage: "phone.down.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: height)
+                }
+                .tint(CallTint.spot)
+            } else {
+                // iOS 16：Live Activity 不支持 Button(intent:)，提示到 App 内操作。
+                Text("请在 App 内静音或挂断")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, minHeight: height)
             }
-            .tint(.gray)
-            Button(intent: HangUpCallIntent()) {
-                Label("结束", systemImage: "phone.down.fill")
-                    .font(.subheadline.weight(.semibold))
-                    .frame(maxWidth: .infinity, minHeight: height)
-            }
-            .tint(CallTint.spot)
         }
         .buttonStyle(.borderedProminent)
         .buttonBorderShape(.capsule)

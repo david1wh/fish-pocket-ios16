@@ -1,18 +1,17 @@
 import Foundation
-import Observation
+import Combine
 
 /// The connector list from the Fish Pocket service (`ConnectorList`), kept on this phone: the
 /// 连接器 page shows the last one read. Before the first answer, and in builds without the
 /// service, the copy that came with the app (`Connectors/connectors-<edition>.json`, the service's
 /// answer when this version was made, `scripts/update-connector-seeds.sh`).
 @MainActor
-@Observable
-final class ConnectorCatalog {
+final class ConnectorCatalog: ObservableObject  {
     static let shared = ConnectorCatalog()
 
-    private(set) var list: ConnectorList
-    @ObservationIgnored private var read: Date?
-    @ObservationIgnored private var reading = false
+    @Published private(set) var list: ConnectorList
+    private var read: Date?
+    private var reading = false
 
     private init() {
         list = Self.saved() ?? Self.bundled() ?? .empty

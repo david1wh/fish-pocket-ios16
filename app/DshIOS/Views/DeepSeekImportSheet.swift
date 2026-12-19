@@ -5,9 +5,9 @@ import UniformTypeIdentifiers
 /// workspace that receives it; the conversations become sessions there, to be continued. Opened
 /// from the chip above the composer of a new conversation.
 struct DeepSeekImportSheet: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @Environment(\.dismiss) private var dismiss
-    @State private var importer: DeepSeekImport?
+    @OptionalObservedObject private var importer: DeepSeekImport? = nil
     @State private var file: PickedFile?
     @State private var workspaceId: String
     @State private var picking = false
@@ -223,7 +223,7 @@ struct DeepSeekImportSheet: View {
             .frame(maxWidth: 260, minHeight: 24)
             Text(line)
                 .contentTransition(.numericText())
-                .animation(.snappy(duration: 0.2), value: line)
+                .animation(.spring(response: 0.2, dampingFraction: 0.85), value: line)
             Spacer()
             Text("关掉这一页会停止导入，已经导入的会话会保留")
                 .font(.footnote)

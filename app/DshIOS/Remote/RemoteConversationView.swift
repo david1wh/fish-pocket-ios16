@@ -9,9 +9,9 @@ struct RemoteConversationView: View {
     @Binding var selection: String?
     /// Opens the drawer; nil where the sidebar is always shown (iPad).
     var openDrawer: (() -> Void)?
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @Environment(\.scenePhase) private var scenePhase
-    @State private var model: RemoteSessionModel?
+    @OptionalObservedObject private var model: RemoteSessionModel? = nil
     @State private var atBottom = true
     @State private var timelineTop: CGFloat = 0
     @State private var detail: TimelineDetail?
@@ -37,7 +37,7 @@ struct RemoteConversationView: View {
                 content(model)
             } else {
                 ConversationLoading().background(Palette.background)
-                    .toolbar { if let openDrawer { ToolbarItem(placement: .topBarLeading) { DrawerButton(action: openDrawer) } } }
+                    .toolbar { if let openDrawer { ToolbarItem(placement: .navigationBarLeading) { DrawerButton(action: openDrawer) } } }
             }
         }
         // Minor mode's day used up closes it, as it does the conversations on this phone.
@@ -57,7 +57,7 @@ struct RemoteConversationView: View {
     private func scrollToBottom(_ proxy: ScrollViewProxy, animated: Bool = true) {
         Task { @MainActor in
             if animated {
-                withAnimation(.snappy(duration: 0.2)) { proxy.scrollTo(Self.bottomId, anchor: .bottom) }
+                withAnimation(.spring(response: 0.2, dampingFraction: 0.85)) { proxy.scrollTo(Self.bottomId, anchor: .bottom) }
             } else {
                 proxy.scrollTo(Self.bottomId, anchor: .bottom)
             }
@@ -85,16 +85,16 @@ struct RemoteConversationView: View {
             .modifier(TimelineAnchor())
             .modifier(BottomFollow(atBottom: $atBottom) { scrollToBottom(proxy, animated: $0) })
             .scrollDismissesKeyboard(.immediately)
-            .scrollBounceBehavior(.always)
+            .dshScrollBounceBehavior(.always)
             // A tap off the text picked from in place lets it go.
             .simultaneousGesture(SpatialTapGesture(coordinateSpace: .global).onEnded { tap in
                 inlineSelection.tapped(at: tap.location)
                 if !inlineSelection.isActive { dismissKeyboard() }
             })
-            .onChange(of: model.rows.last?.id) { _, _ in
+            .dshOnChangeValue(of: model.rows.last?.id) { _ in
                 if case .user? = model.rows.last { atBottom = true; scrollToBottom(proxy) }
             }
-            .onChange(of: model.busy) { _, busy in if busy, atBottom { scrollToBottom(proxy) } }
+            .dshOnChangeValue(of: model.busy) { busy in if busy, atBottom { scrollToBottom(proxy) } }
             .overlay(alignment: .bottomTrailing) {
                 ZStack {
                     if !atBottom, !model.rows.isEmpty {
@@ -107,7 +107,7 @@ struct RemoteConversationView: View {
                         .transition(.opacity.combined(with: .scale(scale: 0.8)))
                     }
                 }
-                .animation(.snappy(duration: 0.18), value: atBottom)
+                .animation(.spring(response: 0.18, dampingFraction: 0.85), value: atBottom)
             }
         }
         .overlay { placeholder(model) }
@@ -125,12 +125,12 @@ struct RemoteConversationView: View {
         .toolbar(.visible, for: .navigationBar)
         .toolbar {
             if let openDrawer {
-                ToolbarItem(placement: .topBarLeading) { DrawerButton(action: openDrawer) }
+                ToolbarItem(placement: .navigationBarLeading) { DrawerButton(action: openDrawer) }
             }
             // Off the bar while the app is out of sight on iPhone Duo, as the conversation's
             // (`ConversationView.barButtonsAway`).
             if let meta = model.meta, !barButtonsAway {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .navigationBarLeading) {
                     Button {
                         Haptics.tap()
                         app.remoteSessionRequest = RemoteSessionTarget(deviceId: meta.deviceId, agentId: meta.agentId, projectId: meta.projectId)
@@ -142,7 +142,7 @@ struct RemoteConversationView: View {
             }
             ToolbarItem(placement: .principal) { RemoteTitleMenu(model: model) }
             if !barButtonsAway {
-                ToolbarItem(placement: .topBarTrailing) { moreMenu(model) }
+                ToolbarItem(placement: .navigationBarTrailing) { moreMenu(model) }
             }
         }
         .environment(\.conversationActions, ConversationActions(actionsBox, .init(
@@ -153,13 +153,13 @@ struct RemoteConversationView: View {
                 detail = item
             }
         )))
-        .onChange(of: presented(model)?.id) { _, id in if id != nil { dismissKeyboard() } }
-        .onChange(of: waiting(model)?.id) { old, new in if let new, new != old { Haptics.warning() } }
-        .onChange(of: model.optionsRequest) { panel = .options }
+        .dshOnChangeValue(of: presented(model)?.id) { id in if id != nil { dismissKeyboard() } }
+        .dshOnChange(of: waiting(model)?.id) { old, new in if let new, new != old { Haptics.warning() } }
+        .dshOnChangeValue(of: model.optionsRequest) { _ in panel = .options }
         // Archived from here or from another device: the main view moves on, as with a local session.
-        .onChange(of: model.meta?.archived) { _, archived in if archived == true { selection = nil } }
+        .dshOnChangeValue(of: model.meta?.archived) { archived in if archived == true { selection = nil } }
         // Read once it is on screen, and again when a turn ends while it is.
-        .onChange(of: "\(model.meta?.unread == true)-\(scenePhase == .active)", initial: true) {
+        .dshOnChangeInitial(of: "\(model.meta?.unread == true)-\(scenePhase == .active)") { _ in
             if scenePhase == .active { app.remote.markRead(sessionId) }
         }
         .cardSheet(item: interactionBinding(model), isCard: \.isCard) { sheet(for: $0, model) }
@@ -182,7 +182,7 @@ struct RemoteConversationView: View {
         } message: { enable in
             Text(takeoverMessage(enable, model))
         }
-        .onChange(of: model.notice) { _, text in
+        .dshOnChangeValue(of: model.notice) { text in
             guard let text else { return }
             model.notice = nil
             app.showToast(text, tone: .warning)
@@ -360,8 +360,8 @@ struct RemoteConversationView: View {
 /// The title of a remote conversation: its name over 「Codex · 书房的 Mac」, or how the
 /// connection stands while it is not live. A tap opens the session's menu.
 private struct RemoteTitleMenu: View {
-    let model: RemoteSessionModel
-    @Environment(AppModel.self) private var app
+    @ObservedObject var model: RemoteSessionModel
+    @EnvironmentObject private var app: AppModel
 
     private var subtitle: String {
         guard let meta = model.meta else { return "" }
@@ -430,7 +430,7 @@ private struct RemoteTitleMenu: View {
 
 /// The timeline. Its own view so that list updates, which redraw the page, do not re-diff every row.
 private struct RemoteTimelineList: View {
-    let model: RemoteSessionModel
+    @ObservedObject var model: RemoteSessionModel
 
     var body: some View {
         let turnOpen: Bool = if case .turn(let turn)? = model.rows.last { turn.inProgress } else { false }
@@ -453,7 +453,7 @@ private struct RemoteTimelineList: View {
 
 private struct RemoteRowView: View, Equatable {
     let row: RemoteRow
-    let model: RemoteSessionModel
+    @ObservedObject var model: RemoteSessionModel
 
     static func == (lhs: Self, rhs: Self) -> Bool { lhs.row == rhs.row && lhs.model === rhs.model }
 
@@ -481,7 +481,7 @@ private struct RemoteRowView: View, Equatable {
 
 /// Older records load when the top of the timeline comes into view, as in a local conversation.
 private struct RemoteLoadOlder: View {
-    let model: RemoteSessionModel
+    @ObservedObject var model: RemoteSessionModel
     @Environment(\.timelineScroll) private var scroll
     @State private var inView = false
 
@@ -509,7 +509,7 @@ private struct RemoteUserBubble: View {
     let text: String
     let attachments: [RemoteAttachment]
     let delivery: RemotePendingMessage.Delivery?
-    let model: RemoteSessionModel
+    @ObservedObject var model: RemoteSessionModel
     @Environment(\.conversationActions) private var actions
     @Environment(\.inlineSelection) private var selection
 
@@ -568,8 +568,8 @@ private struct RemoteUserBubble: View {
 /// it was pasted in there; opened full screen on a tap.
 private struct RemoteImageThumb: View {
     let attachment: RemoteAttachment
-    let model: RemoteSessionModel
-    @Environment(AppModel.self) private var app
+    @ObservedObject var model: RemoteSessionModel
+    @EnvironmentObject private var app: AppModel
     @State private var image: UIImage?
     @State private var failed = false
     @State private var viewing = false
@@ -614,7 +614,7 @@ private struct RemoteImageThumb: View {
 /// A document a message carries, shown in place on a tap: Markdown laid out, PDFs, Office documents.
 private struct RemoteAttachmentCard: View {
     let attachment: RemoteAttachment
-    let model: RemoteSessionModel
+    @ObservedObject var model: RemoteSessionModel
     @State private var open = false
 
     var body: some View {
@@ -632,7 +632,7 @@ private struct RemoteAttachmentCard: View {
 /// A file the agent made on the computer: read from there when tapped.
 private struct RemoteMadeFile: View {
     let path: String
-    let model: RemoteSessionModel
+    @ObservedObject var model: RemoteSessionModel
     @State private var open = false
 
     private var name: String { RemoteFileLinks.displayName(path) }
@@ -677,7 +677,7 @@ private struct RemoteBlockBar: View {
 /// A note from the agent that asks for nothing; its own actions (dismiss…) are one tap away.
 private struct RemoteNoticeLine: View {
     let notice: RemoteNotice
-    let model: RemoteSessionModel
+    @ObservedObject var model: RemoteSessionModel
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {

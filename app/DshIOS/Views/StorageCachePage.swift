@@ -3,8 +3,8 @@ import SwiftUI
 /// 存储空间 → 清理缓存: the caches, each with its size, ticked to be cleared. Nothing goes before
 /// the user has read what clearing may break and said yes; afterwards the toast says what it freed.
 struct ClearCachePage: View {
-    @Environment(AppModel.self) private var app
-    let usage: StorageUsage
+    @EnvironmentObject private var app: AppModel
+    @ObservedObject var usage: StorageUsage
     /// Back to the storage page, whose numbers have been measured again.
     let done: () -> Void
 

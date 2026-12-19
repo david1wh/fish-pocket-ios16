@@ -8,16 +8,16 @@ import WatchConnectivity
 struct ExploreTabView: View {
     enum Route: Hashable { case modelSettings, deskPet, miniApps, plugins, connectors, phoneControl, remote, watch, shortcuts, share, settings }
 
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @Environment(\.scenePhase) private var scenePhase
     @Binding var path: [Route]
     /// Set from outside (the drawer's 设置) to have 设置 pushed here, as the gear pushes it: the look
     /// first, the page after (`open`). Put back to false once taken.
     @Binding var settingsRequest: Bool
     var onReviseDeskPet: ((StoredDeskPet.CreationOrigin) -> Void)?
-    @State private var phoneControl = PhoneControlService()
+    @StateObject private var phoneControl = PhoneControlService()
     @State private var watch = WatchPairing.current
-    @State private var miniApps = MiniAppStore.shared
+    @StateObject private var miniApps = MiniAppStore.shared
     /// 设置, 模型设置 and the pages pushed from them wear the settings look, which a page takes from the stack
     /// it is in: put on just before 设置 is pushed, taken off once the stack is back at this page,
     /// which the look does not change. Never in the same update as a push: before iOS 26 the stack,
@@ -109,7 +109,7 @@ struct ExploreTabView: View {
             .navigationTitle("探索")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Button { open(.settings) } label: { Image(systemName: "gearshape") }
                         .accessibilityLabel("设置")
                 }
@@ -138,7 +138,7 @@ struct ExploreTabView: View {
             // The connector list, read ahead so 连接器 opens on the current one.
             .task { await ConnectorCatalog.shared.refresh() }
             .onAppear { watch = WatchPairing.current; miniApps.loadIfNeeded() }
-            .onChange(of: scenePhase) { _, phase in
+            .dshOnChangeValue(of: scenePhase) { phase in
                 guard phase == .active else { return }
                 watch = WatchPairing.current
                 Task { await phoneControl.refresh() }
@@ -147,10 +147,10 @@ struct ExploreTabView: View {
             }
         }
         .environment(\.systemLists, settingsLook)
-        .onChange(of: path.isEmpty) { _, root in if root { settingsLook = false } }
+        .dshOnChangeValue(of: path.isEmpty) { root in if root { settingsLook = false } }
         // Also as the tab first shows, asked for before it was made. A moment later: the stack was
         // just sent back to this page, and the look comes off as it gets there.
-        .onChange(of: settingsRequest, initial: true) { _, asked in
+        .dshOnChangeInitial(of: settingsRequest) { asked in
             guard asked else { return }
             settingsRequest = false
             DispatchQueue.main.async { open(.settings) }

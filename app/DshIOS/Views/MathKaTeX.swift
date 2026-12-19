@@ -1,5 +1,6 @@
 import SwiftUI
 import WebKit
+import Combine
 
 /// Formulas SwiftMath cannot typeset, typeset by KaTeX, which the web version renders every formula
 /// with: Chinese in `\text{}`, `\xrightarrow`, `\boxed` inside a formula, `\overset`, `cases` and the
@@ -22,9 +23,8 @@ final class KaTeXTypesetter: NSObject {
 
     /// One formula's outcome, watched on its own: a picture arriving redraws the views that show it,
     /// not every reply on screen.
-    @Observable
-    final class Slot {
-        var state: State = .pending
+    final class Slot: ObservableObject  {
+        @Published var state: State = .pending
     }
 
     private struct Job {

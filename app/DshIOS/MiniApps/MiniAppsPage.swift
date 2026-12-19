@@ -6,8 +6,8 @@ import SwiftUI
 /// is, and looks like it: the request is typed there, on this page, and sending it starts the
 /// conversation that makes the app.
 struct MiniAppsPage: View {
-    @Environment(AppModel.self) private var model
-    @State private var store = MiniAppStore.shared
+    @EnvironmentObject private var model: AppModel
+    @StateObject private var store = MiniAppStore.shared
     @State private var deleting: MiniApp?
     @State private var addingToHome: AddToHomeScreenSheet.Target?
     /// An app's sessions or permissions, from its menu.
@@ -100,10 +100,10 @@ struct MiniAppsPage: View {
         .conversationDock { MiniAppRequestBar(first: mine.isEmpty) }
         .conversationBackground()
         .navigationTitle(Self.tabTitle)
-        .toolbarTitleDisplayMode(.inline)
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if MiniAppTransfer.available {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Button { importing = true } label: { Image(systemName: "square.and.arrow.down") }
                         .accessibilityLabel("导入 Mini App")
                 }
@@ -132,7 +132,7 @@ struct MiniAppsPage: View {
                     }
                 }
                 .toolbar {
-                    ToolbarItem(placement: .topBarTrailing) {
+                    ToolbarItem(placement: .navigationBarTrailing) {
                         Button { self.details = nil } label: { Image(systemName: "xmark") }.accessibilityLabel("关闭")
                     }
                 }
@@ -277,7 +277,7 @@ struct MiniAppsPage: View {
 private struct MiniAppRequestBar: View {
     /// No app of the user's own yet: ideas over the bar, and the bar asks what they want.
     let first: Bool
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @State private var text = ""
     @FocusState private var typing: Bool
 
@@ -323,7 +323,7 @@ private struct MiniAppRequestBar: View {
         // The ideas scroll past the bar's padding to the screen's edge, not into the safe area
         // beside it. Cut at the sides only.
         .mask { Rectangle().padding(.vertical, -200) }
-        .onChange(of: typing) { _, now in
+        .dshOnChangeValue(of: typing) { now in
             if now && text.isEmpty { text = Self.opening } else if !now && text == Self.opening { text = "" }
         }
     }
@@ -352,7 +352,7 @@ private struct MiniAppRequestBar: View {
             }
             .padding(.horizontal, 4)
         }
-        .scrollClipDisabled()
+        .dshScrollClipDisabled()
     }
 
     /// The composer's: ink once there is something to send. With nothing yet it opens the keyboard.
@@ -463,13 +463,15 @@ struct MiniAppIcon: View {
 struct MiniAppCard: View {
     let id: String
     let title: String
+    /// iOS 16 兼容：@Observable 的 MiniAppWidgetSync 改为 ObservableObject，视图显式订阅。
+    @StateObject private var sync = MiniAppWidgetSync.shared
     @State private var app: MiniApp?
     @State private var looked = false
     @State private var addingToHome = false
 
     /// Known without reading anything: the card has its height from the start.
     private var widgets: [MiniAppWidgetInfo] {
-        MiniAppWidgetSync.shared.index.widgets.filter { $0.app == id && !$0.tooNew }
+        sync.index.widgets.filter { $0.app == id && !$0.tooNew }
     }
 
     /// The id, when `paragraph` is nothing but a link to an app.

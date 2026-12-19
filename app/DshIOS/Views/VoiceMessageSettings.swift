@@ -4,8 +4,8 @@ import SwiftUI
 /// may answer with a voice message (ordinary sessions and Bot chats apart) and the rule it follows
 /// for when one fits. They are read in the service and voice picked above, as replies are.
 struct VoiceMessageSections: View {
-    @Environment(AppModel.self) private var app
-    @State private var settings = VoiceMessageSettings.shared
+    @EnvironmentObject private var app: AppModel
+    @StateObject private var settings = VoiceMessageSettings.shared
     /// The rule as typed; saved after a pause and when leaving, not on every key. In the mainland
     /// edition a rule of the user's own is checked first (`NameCheck`), so it waits for 保存.
     @State private var draft = VoiceMessageSettings.shared.guidance
@@ -50,7 +50,7 @@ struct VoiceMessageSections: View {
             }
         }
         .groupedRow()
-        .onChange(of: draft) { refused = false }
+        .dshOnChangeValue(of: draft) { _ in refused = false }
         .task(id: draft) {
             guard !Edition.isMainland else { return }
             try? await Task.sleep(for: .seconds(1))

@@ -1,15 +1,15 @@
 import AVFoundation
-import Observation
 import SwiftUI
+import Combine
 
 /// 探索 → 模型设置 → 语音通话: the voice the answers are spoken in, each one heard before picking it, and
 /// the Volcengine key with a check that recognition and synthesis 2.0 both work. Also the sheet the
 /// call button opens without a key; `onReady` then runs once the check passes.
 struct VoiceCallSettingsPage: View {
     var onReady: (() -> Void)?
-    @State private var speech = VolcSpeech.shared
+    @StateObject private var speech = VolcSpeech.shared
     @State private var voice = CallVoice.chosen
-    @State private var preview = VoicePreview.shared
+    @StateObject private var preview = VoicePreview.shared
 
     var body: some View { statsBody.statsPage("call-settings") }
 
@@ -38,7 +38,7 @@ struct VoiceCallSettingsPage: View {
         .ownServiceGate(speech.route == .ownKey)
         .navigationTitle("语音通话")
         .navigationBarTitleDisplayMode(.inline)
-        .onChange(of: voice) { CallVoice.chosen = voice }
+        .dshOnChangeValue(of: voice) { _ in CallVoice.chosen = voice }
         .onDisappear { preview.stop() }
     }
 
@@ -83,9 +83,9 @@ struct CallVoiceListPage<Footer: View>: View {
     @Binding var voice: CallVoice
     let purpose: VoicePreview.Purpose
     @ViewBuilder let footer: () -> Footer
-    @State private var preview = VoicePreview.shared
-    @State private var custom = CustomVoices.shared
-    @State private var speech = VolcSpeech.shared
+    @StateObject private var preview = VoicePreview.shared
+    @StateObject private var custom = CustomVoices.shared
+    @StateObject private var speech = VolcSpeech.shared
 
     var body: some View {
         List {
@@ -107,7 +107,7 @@ struct CallVoiceListPage<Footer: View>: View {
         .navigationBarTitleDisplayMode(.inline)
         .task(id: speech.credential) { await speech.refreshSynthesis3() }
         // An added voice renamed or removed: the one picked follows, or goes back to the first.
-        .onChange(of: custom.voices) { voice = CallVoice.all.first { $0.id == voice.id } ?? CallVoice.presets[0] }
+        .dshOnChangeValue(of: custom.voices) { _ in voice = CallVoice.all.first { $0.id == voice.id } ?? CallVoice.presets[0] }
         .onDisappear { preview.stop() }
     }
 }
@@ -116,7 +116,7 @@ private struct TTS3VoiceSection: View {
     let selected: String?
     var purpose: VoicePreview.Purpose = .call
     let select: (CallVoice) -> Void
-    @State private var speech = VolcSpeech.shared
+    @StateObject private var speech = VolcSpeech.shared
 
     var body: some View {
         let voices = speech.synthesis3Enabled ? CallVoice.presets3 : CallVoice.presets3.filter { $0.id == selected }
@@ -146,8 +146,8 @@ struct CallVoiceRow: View {
     /// What the sample line says it is for.
     var purpose: VoicePreview.Purpose = .call
     let select: () -> Void
-    @State private var speech = VolcSpeech.shared
-    @State private var preview = VoicePreview.shared
+    @StateObject private var speech = VolcSpeech.shared
+    @StateObject private var preview = VoicePreview.shared
     @State private var previewError: String?
 
     var body: some View {
@@ -207,11 +207,11 @@ struct CallVoiceRow: View {
 /// defaults. Reading with Volcengine goes with the call voice, so then there is one list for both.
 struct VoicePickerPage: View {
     let owner: VoiceOwner
-    @State private var choices = VoiceChoices.shared
-    @State private var preferences = VoicePreferences.shared
-    @State private var speech = VolcSpeech.shared
-    @State private var preview = VoicePreview.shared
-    @State private var reading = ReadAloud.shared
+    @StateObject private var choices = VoiceChoices.shared
+    @StateObject private var preferences = VoicePreferences.shared
+    @StateObject private var speech = VolcSpeech.shared
+    @StateObject private var preview = VoicePreview.shared
+    @StateObject private var reading = ReadAloud.shared
     /// The reading voice being tried here.
     @State private var trying: DeepSeekSpeech.Voice?
 
@@ -294,7 +294,7 @@ struct VoicePickerPage: View {
         .navigationBarTitleDisplayMode(.inline)
         // One voice heard at a time.
         .task(id: speech.credential) { await speech.refreshSynthesis3() }
-        .onChange(of: preview.loading) { _, voice in
+        .dshOnChangeValue(of: preview.loading) { voice in
             if voice != nil, trying != nil { reading.stop(); trying = nil }
         }
         .onDisappear {
@@ -310,7 +310,7 @@ private struct ReadingVoiceRow: View {
     let selected: Bool
     @Binding var trying: DeepSeekSpeech.Voice?
     let select: () -> Void
-    @State private var reading = ReadAloud.shared
+    @StateObject private var reading = ReadAloud.shared
 
     private var playing: Bool { reading.speaking && trying == voice }
 
@@ -380,27 +380,26 @@ private struct DefaultVoiceRow: View {
 
 /// A voice heard before it is picked: a line spoken through the same synthesis a call uses.
 @MainActor
-@Observable
-final class VoicePreview {
+final class VoicePreview: ObservableObject  {
     static let shared = VoicePreview()
 
     /// Where the voice will be heard, which the sample line says.
     enum Purpose { case call, reading }
 
     /// The voice being heard, and the one whose sound has not come yet.
-    private(set) var playing: String?
-    private(set) var loading: String?
+    @Published private(set) var playing: String?
+    @Published private(set) var loading: String?
 
-    @ObservationIgnored private var synthesizer: (any CallSpeechSynthesizer)?
+    private var synthesizer: (any CallSpeechSynthesizer)?
     /// Told once whether the voice could be heard: nil with its first sound, else what went wrong.
-    @ObservationIgnored private var onResult: ((Error?) -> Void)?
-    @ObservationIgnored private var onFailure: ((Error) -> Void)?
-    @ObservationIgnored private var watchdog: Task<Void, Never>?
-    @ObservationIgnored private var engine: AVAudioEngine?
-    @ObservationIgnored private var player: AVAudioPlayerNode?
-    @ObservationIgnored private var pending = 0
-    @ObservationIgnored private var made = false
-    @ObservationIgnored private var carry: UInt8?
+    private var onResult: ((Error?) -> Void)?
+    private var onFailure: ((Error) -> Void)?
+    private var watchdog: Task<Void, Never>?
+    private var engine: AVAudioEngine?
+    private var player: AVAudioPlayerNode?
+    private var pending = 0
+    private var made = false
+    private var carry: UInt8?
     private let format = AVAudioFormat(standardFormatWithSampleRate: 24_000, channels: 1)!
 
     private init() {}

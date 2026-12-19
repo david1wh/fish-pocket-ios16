@@ -119,7 +119,7 @@ private struct OwnServiceNoticeSheet: View {
                 fit.changed?()
             }
         }
-        .scrollBounceBehavior(.basedOnSize)
+        .dshScrollBounceBehavior(.basedOnSize)
         .background(Palette.background)
         // Swiped away: nothing is set up.
         .onDisappear { answer.give(false) }

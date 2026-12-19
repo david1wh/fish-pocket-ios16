@@ -7,19 +7,19 @@ import WidgetKit
 /// a copy of each app's data, and its pictures. The other way, what a widget's button wrote is taken
 /// into the app's `.data` before anything here reads it, so the page, the background script, the
 /// agent and the widgets all see one set of data.
-@MainActor @Observable
-final class MiniAppWidgetSync {
+@MainActor
+final class MiniAppWidgetSync: ObservableObject {
     static let shared = MiniAppWidgetSync()
 
     /// The widgets there are, as the home screen has them.
-    private(set) var index: MiniAppWidgetIndex
+    @Published private(set) var index: MiniAppWidgetIndex
 
     /// The apps that have widgets, by id: the only ones whose data is copied.
-    @ObservationIgnored private var widgets: [String: [MiniAppWidgetSpec]] = [:]
+    private var widgets: [String: [MiniAppWidgetSpec]] = [:]
     /// The next drawing, whether it is the quick one of an app on screen, and when the last was.
-    @ObservationIgnored private var reload: Task<Void, Never>?
-    @ObservationIgnored private var hurried = false
-    @ObservationIgnored private var reloaded: Date?
+    private var reload: Task<Void, Never>?
+    private var hurried = false
+    private var reloaded: Date?
 
     private init() {
         index = MiniAppWidgetIndex.read()

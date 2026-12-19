@@ -193,14 +193,19 @@ private struct ApprovalButtons: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Button(intent: AnswerApprovalIntent(eventId: approval.eventId, agentId: approval.agentId, allow: false)) {
-                Text("拒绝").frame(maxWidth: .infinity)
+            if #available(iOS 17.0, *) {
+                Button(intent: AnswerApprovalIntent(eventId: approval.eventId, agentId: approval.agentId, allow: false)) {
+                    Text("拒绝").frame(maxWidth: .infinity)
+                }
+                .tint(.gray)
+                Button(intent: AnswerApprovalIntent(eventId: approval.eventId, agentId: approval.agentId, allow: true)) {
+                    Text("允许").fontWeight(.semibold).frame(maxWidth: .infinity)
+                }
+                .tint(Tint.waiting)
+            } else {
+                // iOS 16：Live Activity 不支持 Button(intent:)（iOS 17 才有），提示到 App 内处理。
+                Text("请在 App 内允许或拒绝").font(.caption).foregroundStyle(.secondary)
             }
-            .tint(.gray)
-            Button(intent: AnswerApprovalIntent(eventId: approval.eventId, agentId: approval.agentId, allow: true)) {
-                Text("允许").fontWeight(.semibold).frame(maxWidth: .infinity)
-            }
-            .tint(Tint.waiting)
         }
         .buttonStyle(.borderedProminent)
         .buttonBorderShape(.capsule)
@@ -247,7 +252,7 @@ private struct CompactLeading: View {
                 Image(systemName: symbol)
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(Tint.of(state.phase))
-                    .contentTransition(.symbolEffect(.replace))
+                    
             } else {
                 Dot(phase: state.phase)
             }

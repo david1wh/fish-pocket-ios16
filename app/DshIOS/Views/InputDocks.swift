@@ -5,7 +5,7 @@ import SwiftUI
 /// opens in a sheet. With the keyboard up the timeline has little room left: only a
 /// waiting approval keeps its place. Queued messages show in the conversation (`QueuedMessages`).
 struct ComposerStatusBar: View {
-    let model: SessionModel
+    @ObservedObject var model: SessionModel
     var keyboardUp = false
     /// 「等你允许」 / 「等你回答」: an interaction swiped away, still unanswered.
     var waiting: String?
@@ -14,7 +14,7 @@ struct ComposerStatusBar: View {
     var interactionArrived = false
     /// On from opening the sheet until it is gone; the conversation's own sheets wait for it.
     @Binding var sheetUp: Bool
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @State private var showSheet = false
     /// The keyboard was up when the sheet opened: it comes back after.
     @State private var refocus = false
@@ -32,8 +32,8 @@ struct ComposerStatusBar: View {
                     .transition(.opacity)
             }
         }
-        .animation(.snappy, value: hasStatus)
-        .animation(.snappy, value: waiting)
+        .animation(.spring(response: 0.3, dampingFraction: 0.85), value: hasStatus)
+        .animation(.spring(response: 0.3, dampingFraction: 0.85), value: waiting)
         // Whether the goal continues on its own: re-read on goal changes, run edges and `goal/activation-changed`.
         .task(id: "\(composer.goal?.id ?? "")-\(composer.goal?.revision ?? 0)-\(model.running)-\(app.revision("goal/activation-changed"))") {
             await composer.refreshGoalActivation()
@@ -44,7 +44,7 @@ struct ComposerStatusBar: View {
         }) {
             ComposerStatusSheet(model: model, waiting: waiting, reveal: reveal)
         }
-        .onChange(of: interactionArrived) { _, arrived in
+        .dshOnChangeValue(of: interactionArrived) { arrived in
             if arrived { showSheet = false }
         }
     }
@@ -199,7 +199,7 @@ private struct TodoProgress {
 /// section comes and goes on its own, so the sheet closes itself once the last one
 /// leaves rather than standing there empty.
 struct ComposerStatusSheet: View {
-    let model: SessionModel
+    @ObservedObject var model: SessionModel
     var waiting: String?
     var reveal: () -> Void = {}
     @Environment(\.dismiss) private var dismiss
@@ -225,7 +225,7 @@ struct ComposerStatusSheet: View {
             .closeButton(dismiss)
             // The last section leaving (the tasks cleared, the goal done) leaves nothing to
             // show: close rather than stand there empty.
-            .onChange(of: hasContent) { _, has in
+            .dshOnChangeValue(of: hasContent) { has in
                 if !has { dismiss() }
             }
         }
@@ -289,7 +289,7 @@ struct ComposerStatusSheet: View {
 /// The goal: phase, objective and its actions. Hidden when there is none, it is
 /// complete, or it was just cleared (until the projection catches up).
 private struct GoalSection: View {
-    let composer: ComposerModel
+    @ObservedObject var composer: ComposerModel
     @State private var busy = false
     @State private var actionError: String?
     @State private var editing = false
@@ -396,7 +396,7 @@ private struct GoalSection: View {
 /// waits for the step to end; a queued one (sent with 「排队发送」) can still be steered from
 /// its long-press menu. One operation at a time.
 struct QueuedMessages: View {
-    let model: SessionModel
+    @ObservedObject var model: SessionModel
     @State private var busy: String?
 
     private var composer: ComposerModel { model.composer }
@@ -445,7 +445,7 @@ struct QueuedMessages: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
-            .animation(.snappy, value: rows.map(\.id) + steering.map(\.id))
+            .animation(.spring(response: 0.3, dampingFraction: 0.85), value: rows.map(\.id) + steering.map(\.id))
         }
     }
 

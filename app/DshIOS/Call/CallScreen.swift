@@ -27,7 +27,7 @@ final class CallWindow {
         }
         guard let window, let host else { return }
         window.overrideUserInterfaceStyle = Self.appStyle(in: scene, besides: window)
-        host.rootView = AnyView(CallScreen(call: call).environment(call.app))
+        host.rootView = AnyView(CallScreen(call: call).dshAppEnvironment(call.app))
         host.view.accessibilityViewIsModal = true
         let bounds = scene.coordinateSpace.bounds
         guard window.isHidden else {
@@ -109,7 +109,7 @@ final class CallBubbleWindow: NSObject {
         }
         guard let window, let host else { return }
         window.overrideUserInterfaceStyle = CallWindow.appStyle(in: scene, besides: window)
-        host.rootView = AnyView(CallBubble(call: call).environment(call.app))
+        host.rootView = AnyView(CallBubble(call: call).dshAppEnvironment(call.app))
         window.frame = frame(in: scene)
         guard window.isHidden else { return }
         window.alpha = 0
@@ -185,8 +185,8 @@ final class CallBubbleWindow: NSObject {
 /// while she thinks; under it the name and how the call stands; at the bottom three round
 /// buttons, with a card above them when something needs the user. At the top, small, the AI label.
 struct CallScreen: View {
-    @Environment(AppModel.self) private var app
-    let call: VoiceCall
+    @EnvironmentObject private var app: AppModel
+    @ObservedObject var call: VoiceCall
     @State private var settingsOpen = false
 
     var body: some View {
@@ -226,7 +226,7 @@ struct CallScreen: View {
                     .transition(.opacity)
             }
         }
-        .animation(.smooth(duration: 0.3), value: call.ended)
+        .animation(.easeInOut(duration: 0.3), value: call.ended)
         .sheet(isPresented: $settingsOpen) {
             NavigationStack {
                 VoiceCallSettingsPage()
@@ -298,16 +298,16 @@ struct CallScreen: View {
             .disabled(call.ended)
         }
         .frame(maxWidth: 520)
-        .animation(.smooth(duration: 0.35), value: call.idleDeadline)
-        .animation(.smooth(duration: 0.35), value: call.waitingOnUser)
-        .animation(.smooth(duration: 0.35), value: call.notice)
-        .animation(.smooth(duration: 0.35), value: Wellbeing.shared.pending)
+        .animation(.easeInOut(duration: 0.35), value: call.idleDeadline)
+        .animation(.easeInOut(duration: 0.35), value: call.waitingOnUser)
+        .animation(.easeInOut(duration: 0.35), value: call.notice)
+        .animation(.easeInOut(duration: 0.35), value: Wellbeing.shared.pending)
     }
 }
 
 /// 在听 · 01:23
 private struct CallStatusLine: View {
-    let call: VoiceCall
+    @ObservedObject var call: VoiceCall
 
     var body: some View {
         HStack(spacing: 6) {
@@ -323,7 +323,7 @@ private struct CallStatusLine: View {
         }
         .font(.subheadline)
         .foregroundStyle(Palette.secondary)
-        .animation(.smooth(duration: 0.25), value: phaseText)
+        .animation(.easeInOut(duration: 0.25), value: phaseText)
     }
 
     private var phaseText: String {
@@ -355,7 +355,7 @@ enum CallDuration {
 /// picture (the user's photo, or the app's 大肥鱼) holds still, as bouncing a photo looks wrong.
 struct CallAvatar: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    let call: VoiceCall
+    @ObservedObject var call: VoiceCall
     let size: CGFloat
     @State private var dial = CallDial()
 
@@ -380,8 +380,8 @@ struct CallAvatar: View {
         }
         // Room for the ticks, so loud ones stay clear of the name below.
         .frame(width: size + 90, height: size + 90)
-        .animation(.smooth(duration: 0.14), value: level)
-        .animation(.smooth(duration: 0.4), value: call.phase)
+        .animation(.easeInOut(duration: 0.14), value: level)
+        .animation(.easeInOut(duration: 0.4), value: call.phase)
         .accessibilityHidden(true)
     }
 
@@ -672,7 +672,7 @@ private struct CallFailure: View {
 
 /// 通话结束, how long it was, and why if it ended by itself, for a moment before the screen goes.
 private struct CallEnded: View {
-    let call: VoiceCall
+    @ObservedObject var call: VoiceCall
 
     var body: some View {
         ZStack {
@@ -715,7 +715,7 @@ private struct CallControl: View {
             Image(systemName: symbol)
                 .font(.system(size: hangUp ? 25 : 22, weight: .semibold))
                 .foregroundStyle(hangUp ? .white : (on ? Palette.onInk : Palette.ink))
-                .contentTransition(.symbolEffect(.replace))
+                
                 .frame(width: hangUp ? 72 : 64, height: hangUp ? 72 : 64)
                 .background {
                     if hangUp {
@@ -739,7 +739,7 @@ private struct CallPressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.93 : 1)
-            .animation(.snappy(duration: 0.18), value: configuration.isPressed)
+            .animation(.spring(response: 0.18, dampingFraction: 0.85), value: configuration.isPressed)
     }
 }
 
@@ -763,7 +763,7 @@ extension View {
 /// while she speaks, ink while the user does) and the call's length; no AI badge, the call screen
 /// carries the label. A tap brings the call back.
 struct CallBubble: View {
-    let call: VoiceCall
+    @ObservedObject var call: VoiceCall
 
     var body: some View {
         let speaking = call.phase == .speaking
@@ -800,8 +800,8 @@ struct CallBubble: View {
             }
         }
         .frame(width: CallBubbleWindow.size.width, height: CallBubbleWindow.size.height)
-        .animation(.smooth(duration: 0.15), value: level)
-        .animation(.smooth(duration: 0.3), value: call.waitingOnUser)
+        .animation(.easeInOut(duration: 0.15), value: level)
+        .animation(.easeInOut(duration: 0.3), value: call.waitingOnUser)
         .contentShape(Rectangle())
         .onTapGesture {
             Haptics.select()

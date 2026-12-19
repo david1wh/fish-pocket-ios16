@@ -6,9 +6,9 @@ import SwiftUI
 struct FishPocketRecordsPage: View {
     private enum Tab { case usage, history }
 
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @Environment(\.systemLists) private var systemLists
-    @State private var records: FishPocketRecords?
+    @OptionalObservedObject private var records: FishPocketRecords? = nil
     @State private var tab = Tab.usage
     @State private var month = FishPocketMonth.current
     /// A day of the month picked on the chart or in the list: the summary shows that day.
@@ -72,7 +72,7 @@ struct FishPocketRecordsPage: View {
         return Button {
             guard !on else { return }
             Haptics.select()
-            withAnimation(.snappy(duration: 0.2)) { tab = item }
+            withAnimation(.spring(response: 0.2, dampingFraction: 0.85)) { tab = item }
         } label: {
             Text(title)
                 .font(.subheadline.weight(on ? .semibold : .regular))
@@ -179,7 +179,7 @@ struct FishPocketRecordsPage: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentTransition(.numericText())
-        .animation(.snappy(duration: 0.2), value: picked)
+        .animation(.spring(response: 0.2, dampingFraction: 0.85), value: picked)
     }
 
     private func dayRow(_ day: FishPocketUsageDay) -> some View {
@@ -505,7 +505,7 @@ private struct UsageChart: View {
             .font(.caption2.monospacedDigit())
             .foregroundStyle(Palette.faint)
         }
-        .animation(.snappy(duration: 0.2), value: picked)
+        .animation(.spring(response: 0.2, dampingFraction: 0.85), value: picked)
         // The list below says the same per day, readably; the bars are for the eye.
         .accessibilityHidden(true)
     }

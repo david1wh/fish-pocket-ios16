@@ -80,7 +80,7 @@ private struct NoticeContent: View {
                 height = pageHeight - Self.bottomRoom + chrome
             }
         }
-        .scrollBounceBehavior(.basedOnSize)
+        .dshScrollBounceBehavior(.basedOnSize)
         .background {
             Palette.grouped.ignoresSafeArea()
             // Spread over the bar and the buttons, so their heights are its safe area.
@@ -107,7 +107,7 @@ private struct NoticeContent: View {
                 Image(systemName: "megaphone.fill")
                     .font(.system(size: 30, weight: .semibold))
                     .foregroundStyle(Palette.onInk)
-                    .symbolEffect(.bounce, value: nod)
+                    
                     .frame(width: 72, height: 72)
                     .background(Palette.ink, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                     .overlay(alignment: .topTrailing) {

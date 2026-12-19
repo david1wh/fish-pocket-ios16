@@ -5,7 +5,7 @@ import SwiftUI
 /// to the top bar. Each shows only while there is something to see; a running one carries the green dot.
 struct ConversationActivity: View {
     let sessionId: String
-    let jobs: JobsModel
+    @ObservedObject var jobs: JobsModel
     /// The workbench already shows the browser beside the conversation (iPad).
     let browserShown: Bool
     /// A group chat: its members' browsers and its own, one picture for all of them (`GroupBrowsers`).
@@ -14,7 +14,7 @@ struct ConversationActivity: View {
     var showsJobs = true
     let openBrowser: () -> Void
     let openJobs: () -> Void
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
 
     /// What the picture shows: the browser in front, and in a group chat whose it is and how many
     /// more lie behind it.
@@ -66,15 +66,15 @@ struct ConversationActivity: View {
                 )
             }
         }
-        .animation(.snappy(duration: 0.18), value: picture.map { ObjectIdentifier($0.model) })
-        .animation(.snappy(duration: 0.18), value: jobs.visibleCount)
+        .animation(.spring(response: 0.18, dampingFraction: 0.85), value: picture.map { ObjectIdentifier($0.model) })
+        .animation(.spring(response: 0.18, dampingFraction: 0.85), value: jobs.visibleCount)
     }
 
     /// The picture goes for this conversation (or Bot, or group), the page stays in the browser. The
     /// first time anywhere, a word on where to find it: a group chat has no workbench, its menu has
     /// the browser.
     private func close(_ browser: BrowserModel) {
-        withAnimation(.snappy(duration: 0.18)) {
+        withAnimation(.spring(response: 0.18, dampingFraction: 0.85)) {
             if let roomId {
                 GroupPreviews.shared.show(false, room: roomId)
             } else {
@@ -127,7 +127,7 @@ private struct JobsDot: View {
         }
         .frame(width: 12, height: 12)
         .onAppear { breathe() }
-        .onChange(of: running) { _, _ in breathe() }
+        .dshOnChangeValue(of: running) { _ in breathe() }
         .accessibilityHidden(true)
     }
 

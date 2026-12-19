@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
+import Combine
 
 enum PetActivity: Int, CaseIterable {
     case resting, thinking, playing, coding, searching, celebrating, waitingForApproval, standby
@@ -182,14 +183,14 @@ extension View {
 /// the timeline scroll, and it cannot step off them. So the timeline's foot leaves it room instead:
 /// at the end of the timeline, the last reply, the line saying it is still thinking, a card with a
 /// button to tap, all rise above where the pet rests. One per conversation page.
-@MainActor @Observable
-final class DeskPetRoom {
+@MainActor
+final class DeskPetRoom: ObservableObject  {
     /// The pet's visible part where it rests (not while dragged), in the window. Kept while the pet
     /// hides for a moment (a sheet over the composer, the app in the background): the rows would
     /// jump down and back. Nil when it does not fit.
-    var pet: CGRect?
+    @Published var pet: CGRect?
     /// The top of the dock, in the window: where the timeline's visible part ends.
-    var floor: CGFloat?
+    @Published var floor: CGFloat?
 
     /// The room the timeline's foot leaves the pet, past the chips' own (`ConversationActivity.room`).
     /// Only for a pet resting at the foot, on the dock or on the chips, over the column the rows are
@@ -269,10 +270,10 @@ private struct PetHitArea: Shape {
 }
 
 struct DeskPetLayer: View {
-    let model: SessionModel
+    @ObservedObject var model: SessionModel
     let obstacles: [Anchor<CGRect>]
     let covered: Bool
-    let room: DeskPetRoom
+    @ObservedObject var room: DeskPetRoom
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(PetDefaults.enabled) private var enabled = PetDefaults.initiallyEnabled
     @AppStorage(PetDefaults.style) private var style = PetDefaults.initialStyle
@@ -286,11 +287,11 @@ struct DeskPetLayer: View {
 }
 
 private struct ActiveDeskPet: View {
-    let model: SessionModel
+    @ObservedObject var model: SessionModel
     let obstacles: [Anchor<CGRect>]
     let style: DeskPetStyle
-    let room: DeskPetRoom
-    @Environment(AppModel.self) private var app
+    @ObservedObject var room: DeskPetRoom
+    @EnvironmentObject private var app: AppModel
     @Environment(\.botTimeline) private var bot
     @AppStorage(PetDefaults.enabled) private var enabled = PetDefaults.initiallyEnabled
     @AppStorage(PetDefaults.size) private var size = PetDefaults.initialSize
@@ -461,10 +462,10 @@ private struct ActiveDeskPet: View {
             do { try await Task.sleep(for: .seconds(Double(KuroMotion.hop.frameCount) / PetAtlas.framesPerSecond)) } catch { return }
             if celebrating == seq { celebrating = nil }
         }
-        .onChange(of: celebrationCandidate) { _, candidate in
+        .dshOnChangeValue(of: celebrationCandidate) { candidate in
             if candidate != celebrating { celebrating = nil }
         }
-        .onChange(of: model.composer.deskPetInputRevision) {
+        .dshOnChangeValue(of: model.composer.deskPetInputRevision) { _ in
             celebrating = nil
         }
     }
@@ -643,7 +644,7 @@ private struct LiveDeskPet: View {
 
     let style: DeskPetStyle
     let activity: PetActivity
-    let composer: ComposerModel
+    @ObservedObject var composer: ComposerModel
     var dragPosition: CGPoint?
     @Environment(\.deskPetTouches) private var touches
     @AppStorage(PetDefaults.standby) private var standbyEnabled = true
@@ -674,7 +675,7 @@ private struct LiveDeskPet: View {
 }
 
 struct DraftDeskPet: View {
-    let composer: ComposerModel
+    @ObservedObject var composer: ComposerModel
     @AppStorage(PetDefaults.enabled) private var enabled = PetDefaults.initiallyEnabled
     @AppStorage(PetDefaults.style) private var style = PetDefaults.initialStyle
     @AppStorage(PetDefaults.size) private var size = PetDefaults.initialSize
@@ -744,12 +745,12 @@ private struct KuroCatSprite: View {
             .accessibilityHidden(true)
             .allowsHitTesting(false)
         }
-        .onChange(of: stroke.revision) {
+        .dshOnChangeValue(of: stroke.revision) { _ in
             guard canAnimate, let key = stroke.recentKey else { return }
             tap = key
             tapStart = Date()
         }
-        .onChange(of: canAnimate) {
+        .dshOnChangeValue(of: canAnimate) { _ in
             if !canAnimate { tap = nil }
         }
         .task(id: tapStart) {

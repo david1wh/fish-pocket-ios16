@@ -9,7 +9,7 @@ import UniformTypeIdentifiers
 struct ConversationShareSheet: View {
     let title: String
     let rounds: [ShareRound]
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @Environment(\.locale) private var locale
     @State private var selected: Set<String>
     /// The round a reply's menu opened on, scrolled to at once.
@@ -59,7 +59,7 @@ struct ConversationShareSheet: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if rounds.count > 1 {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .navigationBarLeading) {
                     let all = selected.count == rounds.count
                     Button(all ? LocalizedStringKey("全不选") : "全选") { selected = all ? [] : Set(rounds.map(\.id)) }
                 }

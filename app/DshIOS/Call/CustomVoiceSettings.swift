@@ -9,9 +9,9 @@ struct CustomVoiceSection: View {
     /// What the sample line says it is for.
     var purpose: VoicePreview.Purpose = .call
     let select: (CallVoice) -> Void
-    @Environment(AppModel.self) private var app
-    @State private var custom = CustomVoices.shared
-    @State private var speech = VolcSpeech.shared
+    @EnvironmentObject private var app: AppModel
+    @StateObject private var custom = CustomVoices.shared
+    @StateObject private var speech = VolcSpeech.shared
     @State private var renaming: CallVoice?
     @State private var name = ""
 
@@ -80,9 +80,9 @@ struct CustomVoiceEditorPage: View {
     let purpose: VoicePreview.Purpose
     /// The voice saved: picked where the list is.
     let added: (CallVoice) -> Void
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @Environment(\.dismiss) private var dismiss
-    @State private var preview = VoicePreview.shared
+    @StateObject private var preview = VoicePreview.shared
     @State private var name = ""
     @State private var speaker = ""
     @State private var resource = CustomVoiceResource.clone2
@@ -164,8 +164,8 @@ struct CustomVoiceEditorPage: View {
             }
         }
         // Another id or resource has not been heard yet.
-        .onChange(of: draft?.id) { changed() }
-        .onChange(of: draft?.resource) { changed() }
+        .dshOnChangeValue(of: draft?.id) { _ in changed() }
+        .dshOnChangeValue(of: draft?.resource) { _ in changed() }
         .onDisappear { preview.stop() }
     }
 

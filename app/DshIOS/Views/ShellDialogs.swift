@@ -5,7 +5,7 @@ import SwiftUI
 /// action sheet; both close at once, so a failure shows as a toast. 删除会话 asks with the sheet
 /// every deletion for good asks with (`PermanentDeleteSheet`), and deletes once it is gone.
 struct ShellDialogs: ViewModifier {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @State private var renaming = false
     @State private var title = ""
 
@@ -32,7 +32,7 @@ struct ShellDialogs: ViewModifier {
     func body(content: Content) -> some View {
         content
             // The text is in place before the alert reads it.
-            .onChange(of: app.renameRequest?.id) {
+            .dshOnChangeValue(of: app.renameRequest?.id) { _ in
                 guard let request = app.renameRequest, case .session = request.target else { return }
                 title = request.initial
                 renaming = true
@@ -97,7 +97,7 @@ struct ShellDialogs: ViewModifier {
 /// While the request runs it stays open; a failure shows the engine's message.
 private struct RenameWorkspaceSheet: View {
     let request: RenameRequest
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @Environment(\.dismiss) private var dismiss
     @State private var text = ""
     @State private var busy = false

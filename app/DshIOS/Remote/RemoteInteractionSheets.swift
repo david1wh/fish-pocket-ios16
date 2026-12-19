@@ -185,7 +185,7 @@ struct RemoteFieldForm {
 /// shows its fields. A kind this app does not draw says so and points at Agents Anywhere.
 struct RemoteNoticeSheet: View {
     let notice: RemoteNotice
-    let model: RemoteSessionModel
+    @ObservedObject var model: RemoteSessionModel
     @Environment(\.openURL) private var openURL
     @State private var page = 0
     @State private var choices: [String: Set<String>] = [:]
@@ -484,7 +484,7 @@ struct RemoteNoticeSheet: View {
 
     private func move(to next: Int) {
         typing = false
-        withAnimation(.snappy(duration: 0.2)) { page = next }
+        withAnimation(.spring(response: 0.2, dampingFraction: 0.85)) { page = next }
     }
 
     private func pick(_ option: RemoteQuestionForm.Question.Option, in question: RemoteQuestionForm.Question, form: RemoteQuestionForm, index: Int) {
@@ -574,7 +574,7 @@ private struct RemoteCommandBlock: View {
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { LayoutLoopGuard.tick("RemoteCommandBlock.height"); height = $0 }
             }
             .frame(height: min(height, limit))
-            .scrollBounceBehavior(.basedOnSize)
+            .dshScrollBounceBehavior(.basedOnSize)
             .background(Palette.field, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             if height > limit {
                 Text("内容较长，滑动查看全部").font(.caption).foregroundStyle(Palette.secondary)
@@ -586,7 +586,7 @@ private struct RemoteCommandBlock: View {
 /// A plan the agent wrote in its plan mode: run it, send it back with a note, or leave it.
 struct RemotePlanSheet: View {
     let plan: RemotePlan
-    let model: RemoteSessionModel
+    @ObservedObject var model: RemoteSessionModel
     @State private var revising = false
     @State private var feedback = ""
     @FocusState private var typing: Bool

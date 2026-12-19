@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import Combine
 
 /// Text picked out in place (#366): a double tap on a message turns its text into a text view,
 /// the word under the finger selected, as a double tap does in any text on the phone; the
@@ -14,8 +15,8 @@ import UIKit
 /// on from one paragraph into the next (`pickedBlock`).
 @MainActor
 final class InlineSelection {
-    @MainActor @Observable
-    final class Slot {
+    @MainActor
+    final class Slot: ObservableObject  {
         /// The block whose text is picked from; nil when the message is drawn as usual.
         fileprivate(set) var block: String?
     }
@@ -262,7 +263,7 @@ private struct PickedBlockOver<Content: View>: View {
         let joined = PickedRuns.join(parts)
         content
             .environment(\.pickedRuns, runs)
-            .coordinateSpace(.named(PickedRuns.space))
+            .coordinateSpace(name: PickedRuns.space)
             .overlay(alignment: .topLeading) {
                 PickableText(text: joined.text, runs: runs, layout: joined.runs)
             }
@@ -654,9 +655,17 @@ struct PickableText: UIViewRepresentable {
             view.selection?.emptied()
         }
 
+        @available(iOS 17.0, *)
         func textView(_ textView: UITextView, primaryActionFor textItem: UITextItem, defaultAction: UIAction) -> UIAction? {
             guard case .link(let url) = textItem.content, let openURL else { return defaultAction }
             return UIAction { _ in openURL(url) }
+        }
+
+        /// iOS 16：链接点按走旧 delegate（UITextItem 与 primaryActionFor 都是 iOS 17 API）。
+        func textView(_ textView: UITextView, shouldInteractWith URL: URL, in characterRange: NSRange, interaction: UITextItemInteraction) -> Bool {
+            guard let openURL else { return true }
+            openURL(URL)
+            return false
         }
     }
 }

@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 
 @main
 struct DshIOSApp: App {
@@ -41,7 +42,7 @@ struct DshIOSApp: App {
                 .onAppear { if !PrivacyConsent.shared.needed { engine.start() } }
         }
         .commands { ShellCommands() }
-        .onChange(of: scenePhase) { _, phase in
+        .onChange(of: scenePhase) { phase in
             if phase == .active { EngineConnection.shared.app?.resumeEngineConnection() }
             // Shared from another app, but the link did not bring the app up: it is taken now.
             if phase == .active, let id = ShareInbox.waiting().first {
@@ -68,10 +69,9 @@ struct LinkRequest: Equatable {
 
 /// A link from an App Intent, which has no window of its own: the first window to see it takes it.
 @MainActor
-@Observable
-final class LinkInbox {
+final class LinkInbox: ObservableObject  {
     static let shared = LinkInbox()
-    var request: LinkRequest?
+    @Published var request: LinkRequest?
 }
 
 /// A window opened on a session. It moves on to other sessions from there, so the token keeps
@@ -85,13 +85,12 @@ struct SessionWindow: Codable, Hashable {
 /// the same sessions, and the Live Activity and background work follow one model.
 /// Each engine generation (a new listening URL after a restart) gets a fresh one.
 @MainActor
-@Observable
-final class EngineConnection {
+final class EngineConnection: ObservableObject  {
     static let shared = EngineConnection()
 
-    private(set) var app: AppModel?
+    @Published private(set) var app: AppModel?
     /// The generation being connected or connected; windows that arrive during it just wait.
-    @ObservationIgnored private var generation: Int?
+    private var generation: Int?
 
     func connect(to url: URL, generation current: Int) async {
         guard current != generation else { return }
@@ -114,9 +113,9 @@ struct RootView: View {
     @State private var petFile: URL?
     /// A link that came before the agreements were agreed to: followed once they are.
     @State private var held: LinkRequest?
-    private let connection = EngineConnection.shared
-    private let inbox = LinkInbox.shared
-    private let consent = PrivacyConsent.shared
+    @StateObject private var connection = EngineConnection.shared
+    @StateObject private var inbox = LinkInbox.shared
+    @StateObject private var consent = PrivacyConsent.shared
 
     var body: some View {
         content
@@ -133,12 +132,12 @@ struct RootView: View {
                 if DshLink(url: url) == .call { CallCenter.shared.expand(); return }
                 if let parsed = DshLink(url: url) { follow(LinkRequest(link: parsed)) }
             }
-            .onChange(of: inbox.request?.token, initial: true) {
+            .dshOnChangeInitial(of: inbox.request?.token) { _ in
                 guard let request = inbox.request else { return }
                 inbox.request = nil
                 follow(request)
             }
-            .onChange(of: consent.needed) { _, needed in
+            .dshOnChangeValue(of: consent.needed) { needed in
                 guard !needed else { return }
                 engine.start()
                 if let request = held {
@@ -206,7 +205,7 @@ struct RootView: View {
             Group {
                 if let app = connection.app {
                     MainView(session: session, link: $link)
-                        .environment(app)
+                        .dshAppEnvironment(app)
                         .task(id: petFile) {
                             guard let file = petFile else { return }
                             defer { if petFile == file { petFile = nil } }
@@ -329,7 +328,6 @@ private struct EngineTrouble: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(12)
             }
-            .defaultScrollAnchor(.bottom)
             .frame(minHeight: 100)
             .background(Palette.grouped, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
 

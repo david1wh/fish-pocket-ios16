@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 
 /// The mainland edition asks for agreement to 用户服务协议 and 隐私政策 before anything else: on
 /// the first launch, and once on the first launch after an update from a version that did not ask.
@@ -7,8 +8,7 @@ import SwiftUI
 /// asked on the same page, unless it is known already, so that minor mode covers the whole app and
 /// not only the Bots. Fish Pocket Global asks nothing.
 @MainActor
-@Observable
-final class PrivacyConsent {
+final class PrivacyConsent: ObservableObject  {
     static let shared = PrivacyConsent()
 
     /// Raised when the agreements change enough to be agreed to again.
@@ -29,7 +29,7 @@ final class PrivacyConsent {
     }()
 
     /// Not agreed to yet: the app waits.
-    private(set) var needed: Bool
+    @Published private(set) var needed: Bool
 
     private init() {
         #if DEBUG
@@ -102,7 +102,7 @@ struct PrivacyConsentView: View {
                     .frame(maxWidth: .infinity)
                 }
                 // The contact fields open below the buttons: bring them up, once they are laid out.
-                .onChange(of: adult) { _, adult in
+                .dshOnChangeValue(of: adult) { adult in
                     guard adult == false else { return }
                     Task {
                         try? await Task.sleep(for: .milliseconds(100))
@@ -247,7 +247,7 @@ struct AgeChoice: View {
     private func choice(_ title: LocalizedStringKey, picked: Bool, action: @escaping () -> Void) -> some View {
         Button {
             Haptics.select()
-            withAnimation(.smooth) { action() }
+            withAnimation(.easeInOut(duration: 0.3)) { action() }
         } label: {
             Text(title)
                 .font(.subheadline.weight(.semibold))

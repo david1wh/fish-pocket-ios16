@@ -33,7 +33,7 @@ struct DrawerView: View {
         case conversation
     }
 
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @EnvironmentObject private var engine: NodeEngine
     let selection: String?
     /// Where a new conversation from the top button goes: the current session's workspace.
@@ -71,8 +71,8 @@ struct DrawerView: View {
     @State private var remoteHits: [String: String] = [:]
     @State private var remoteMore = false
     @State private var searching = false
-    @State private var phoneControl = PhoneControlService()
-    @State private var miniApps = MiniAppStore.shared
+    @StateObject private var phoneControl = PhoneControlService()
+    @StateObject private var miniApps = MiniAppStore.shared
     @Environment(\.scenePhase) private var scenePhase
     @State private var removingWorkspace: Workspace?
     @State private var showNewWorkspace = false
@@ -97,9 +97,9 @@ struct DrawerView: View {
             }
         }
         .task(id: search) { await searchRemote() }
-        .onChange(of: groupBy) { Haptics.select() }
-        .onChange(of: selection) { revealSelection() }
-        .onChange(of: selectionRowGroupId) { revealSelection() }
+        .dshOnChangeValue(of: groupBy) { _ in Haptics.select() }
+        .dshOnChangeValue(of: selection) { _ in revealSelection() }
+        .dshOnChangeValue(of: selectionRowGroupId) { _ in revealSelection() }
         .confirmationDialog("删除「\(removingWorkspace?.displayTitle ?? "")」？", isPresented: Binding(get: { removingWorkspace != nil }, set: { if !$0 { removingWorkspace = nil } }), titleVisibility: .visible) {
             Button("删除工作区", role: .destructive) {
                 if let workspace = removingWorkspace {
@@ -134,7 +134,7 @@ struct DrawerView: View {
             .task(id: scenePhase) {
                 if scenePhase == .active { await app.fishPocket.loadInviteStatus() }
             }
-            .onChange(of: scenePhase) { _, phase in
+            .dshOnChangeValue(of: scenePhase) { phase in
                 if phase == .active {
                     Task { await phoneControl.refresh() }
                     Task { await app.fishPocket.loadAppOptions() }
@@ -142,7 +142,7 @@ struct DrawerView: View {
             }
             .toolbar(.hidden, for: .navigationBar)
         }
-        .onChange(of: searchRequest) { openSearch() }
+        .dshOnChangeValue(of: searchRequest) { _ in openSearch() }
         .sheet(isPresented: $showInvites) {
             SheetStack { FishPocketInvitePage() }.inkTint().sheetNotices()
         }
@@ -175,14 +175,14 @@ struct DrawerView: View {
         .navigationBarTitleDisplayMode(.inline)
         // The system's field in the bar, out of sight above the list until it is pulled down; what
         // is typed turns the list into the matches.
-        .searchable(text: $search, isPresented: $searchActive, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "搜索会话")
+        .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "搜索会话")
         .textInputAutocapitalization(.never)
         .autocorrectionDisabled()
         // ⌘F and the like.
-        .onChange(of: searchRequest) { searchActive = true }
+        .dshOnChangeValue(of: searchRequest) { _ in searchActive = true }
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) { viewMenu(compact: true) }
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .navigationBarTrailing) { viewMenu(compact: true) }
+            ToolbarItem(placement: .navigationBarTrailing) {
                 newConversationControl {
                     NewSessionIcon(starting: app.startingSession)
                 }
@@ -260,7 +260,7 @@ struct DrawerView: View {
             }
             .background(Palette.background)
             .navigationBarTitleDisplayMode(.inline)
-            .searchable(text: $search, isPresented: $searchActive, prompt: "搜索会话")
+            .searchable(text: $search, prompt: "搜索会话")
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
             .searchFieldAtBottom()
@@ -268,10 +268,10 @@ struct DrawerView: View {
         }
         .inkTint()
         .opacity(searchShown ? 1 : 0)
-        .presentationBackground(.clear)
+        .dshPresentationBackground(.clear)
         .onAppear { withAnimation(.easeOut(duration: 0.2)) { searchShown = true } }
         // The field's own ✕ (取消 before iOS 26) is the way out.
-        .onChange(of: searchActive) { if !searchActive { closeSearch() } }
+        .dshOnChangeValue(of: searchActive) { _ in if !searchActive { closeSearch() } }
     }
 
     private func openSearch() {
@@ -283,7 +283,9 @@ struct DrawerView: View {
     private func closeSearch() {
         guard searchOpen, searchShown else { return }
         searchActive = false
-        withAnimation(.easeIn(duration: 0.15)) { searchShown = false } completion: {
+        withAnimation(.easeIn(duration: 0.15)) { searchShown = false }
+        // iOS 16：没有 withAnimation 的 completion 参数，用 0.15s 后执行收尾代替。
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
             search = ""
             withoutAnimation { searchOpen = false }
         }
@@ -815,7 +817,7 @@ struct DrawerView: View {
         let offline = group.device?.online == false
         return Button {
             Haptics.select()
-            withAnimation(.snappy(duration: 0.2)) { setExpanded(group, !open) }
+            withAnimation(.spring(response: 0.2, dampingFraction: 0.85)) { setExpanded(group, !open) }
         } label: {
             HStack(spacing: 10) {
                 Image(systemName: group.symbol == "folder" ? (open ? "folder" : "folder.fill") : group.symbol)
@@ -884,7 +886,7 @@ struct DrawerView: View {
     private func moreRow(_ group: SessionGroup, shown: Int) -> some View {
         let hidden = group.rows.count - shown
         return Button {
-            withAnimation(.snappy(duration: 0.2)) {
+            withAnimation(.spring(response: 0.2, dampingFraction: 0.85)) {
                 if hidden > 0 {
                     watermark[group.id] = hidden <= Self.moreRows ? group.rows.count : shown + Self.moreRows
                 } else {
@@ -1070,7 +1072,7 @@ struct DrawerView: View {
             // Only this device's: a computer's conversations are its own to delete.
             let local = archivedRows.filter { !$0.running }
             if !local.isEmpty {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Menu {
                         Button("全部永久删除", systemImage: "trash", role: .destructive) {
                             deleting = DeleteRequest(ids: local.map(\.id), title: nil)
@@ -1491,7 +1493,7 @@ struct SearchPageClose: ViewModifier {
     func body(content: Content) -> some View {
         content.toolbar {
             if #available(iOS 26.0, *), UIDevice.current.userInterfaceIdiom == .pad, sizeClass == .regular {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .navigationBarLeading) {
                     Button(action: action) { Image(systemName: "xmark") }
                         .accessibilityLabel("关闭")
                 }

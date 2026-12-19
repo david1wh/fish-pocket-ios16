@@ -3,11 +3,11 @@ import SwiftUI
 /// 插件: browse a market and manage what is installed. It reads the same market and plugin models
 /// as 设置 → 插件, which stays as it is until this page replaces it.
 struct PluginStoreView: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     /// The sidebar button, where this page is the split view's detail.
     var openSidebar: (() -> Void)?
     @AppStorage("dsh.store.tab") private var tab = "installed"
-    @State private var model = PluginStoreModel()
+    @StateObject private var model = PluginStoreModel()
     @State private var managing = false
     @State private var searching = false
     @State private var showReports = false
@@ -28,13 +28,13 @@ struct PluginStoreView: View {
             }
         }
         .background(Palette.background)
-        .animation(.snappy(duration: 0.2), value: searching)
+        .animation(.spring(response: 0.2, dampingFraction: 0.85), value: searching)
         .onAppear { onScreen = true }
         .onDisappear { onScreen = false }
         // An install sheet opened from 发现 closes onto the plugin it just enabled, marked in 已安装.
         // From a plugin's page pushed over this one, back still leads to the list it came from;
         // a hidden install that finishes later leaves the page the user is on alone.
-        .onChange(of: manager.highlight) { _, name in
+        .dshOnChangeValue(of: manager.highlight) { name in
             guard name != nil, onScreen, app.pluginInstall.open, tab != "installed" else { return }
             searching = false
             tab = "installed"
@@ -42,8 +42,8 @@ struct PluginStoreView: View {
         .navigationTitle("插件")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if let openSidebar { ToolbarItem(placement: .topBarLeading) { DrawerButton(action: openSidebar) } }
-            ToolbarItem(placement: .topBarTrailing) { menu }
+            if let openSidebar { ToolbarItem(placement: .navigationBarLeading) { DrawerButton(action: openSidebar) } }
+            ToolbarItem(placement: .navigationBarTrailing) { menu }
         }
         .sheet(isPresented: $managing) { StoreSourcesSheet(model: model) }
         .sheet(isPresented: $showReports) { PluginReportsPage() }
@@ -60,7 +60,7 @@ struct PluginStoreView: View {
             guard model.readiness == .ready else { return }
             await model.market.loadIndexes(app)
         }
-        .onChange(of: manager.marketEnabled) { _, enabled in
+        .dshOnChangeValue(of: manager.marketEnabled) { enabled in
             if !enabled { model.marketTurnedOff() } else if model.readiness == .off { Task { await model.prepare(app) } }
         }
         .followSettings()
@@ -120,8 +120,8 @@ struct PluginStoreView: View {
 // MARK: - 发现
 
 private struct StoreDiscoverPage: View {
-    @Environment(AppModel.self) private var app
-    let model: PluginStoreModel
+    @EnvironmentObject private var app: AppModel
+    @ObservedObject var model: PluginStoreModel
     @Binding var searching: Bool
     let manage: () -> Void
     @State private var search = ""
@@ -155,8 +155,8 @@ private struct StoreDiscoverPage: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .sheet(item: $choice) { StoreInstallConfirm(choice: $0, marketTitle: localized(market.result?["title"] ?? .null)) }
-        .onChange(of: searchFocused) { updateSearching() }
-        .onChange(of: search) { updateSearching() }
+        .dshOnChangeValue(of: searchFocused) { _ in updateSearching() }
+        .dshOnChangeValue(of: search) { _ in updateSearching() }
         // Keystrokes settle for 250 ms before a read.
         .task(id: search) {
             guard search != market.query.text else { return }
@@ -486,9 +486,9 @@ struct StoreArt: View {
 }
 
 private struct StoreRow: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     let entry: StoreEntry
-    let model: PluginStoreModel
+    @ObservedObject var model: PluginStoreModel
     let wide: Bool
     let install: (MarketChoice) -> Void
 
@@ -596,7 +596,7 @@ private struct StoreRow: View {
 
 /// Everything 设置 → 插件 lists, this store's way round: what the user added comes first.
 private struct StoreInstalledPage: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     let showDiscover: () -> Void
 
     private var manager: PluginManagerModel { app.plugins }
@@ -689,7 +689,7 @@ private struct StoreInstalledPage: View {
 
 /// 实验性插件 → 查看全部.
 private struct StoreAllExtensions: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
 
     var body: some View {
         List {
@@ -703,7 +703,7 @@ private struct StoreAllExtensions: View {
 
 /// An installed or official package; its switch and removal are on the detail page it opens.
 private struct StorePackageRow: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @Environment(\.systemLists) private var systemLists
     let package: PluginPackage
 
@@ -764,9 +764,9 @@ private struct StorePackageRow: View {
 /// The index list, written whole with `setIndexes`. The example sources are third-party: each is
 /// off until the user turns it on and confirms that, and is then an ordinary source of theirs.
 struct StoreSourcesSheet: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @Environment(\.dismiss) private var dismiss
-    let model: PluginStoreModel
+    @ObservedObject var model: PluginStoreModel
     @State private var draft = ""
     @State private var confirming: ExampleIndex?
     /// The example being turned on, for its spinner while the market starts.
@@ -817,7 +817,7 @@ struct StoreSourcesSheet: View {
                         .keyboardType(.URL)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                        .onChange(of: draft) { _, _ in market.clearSourceFailure() }
+                        .dshOnChangeValue(of: draft) { _ in market.clearSourceFailure() }
                     if !draft.isEmpty, let failure = failureText { Text(failure).font(.caption).foregroundStyle(Palette.removed) }
                     Button("添加") {
                         let url = draft.trimmingCharacters(in: .whitespaces)

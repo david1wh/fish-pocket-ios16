@@ -8,20 +8,20 @@ struct BotDetailView: View {
         case profile, schedules, memory
     }
 
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @Environment(\.dismiss) private var dismiss
     let botId: String
     /// The pages pushed on the Bot's own.
     @State private var path: [Tab]
     @State private var appearanceOpen = false
-    @State private var schedules: BotSchedules
+    @StateObject private var schedules: BotSchedules
     @State private var confirmingDelete = false
     @State private var exchange: BotExchangePair?
 
     init(botId: String, tab: Tab = .profile) {
         self.botId = botId
         _path = State(initialValue: tab == .profile ? [] : [tab])
-        _schedules = State(initialValue: BotSchedules(target: .bot(botId)))
+        _schedules = StateObject(wrappedValue: BotSchedules(target: .bot(botId)))
     }
 
     var body: some View { statsBody.statsPage("bot-profile") }
@@ -317,7 +317,7 @@ struct BotDetailView: View {
 
 /// A Bot's scheduled tasks, on a page of their own under the Bot's.
 struct BotSchedulesPage: View {
-    let schedules: BotSchedules
+    @ObservedObject var schedules: BotSchedules
 
     var body: some View {
         List { BotScheduleSection(schedules: schedules) }
@@ -330,7 +330,7 @@ struct BotSchedulesPage: View {
 /// What a Bot remembers: a summary, a way to ask or change it in plain words, the entries
 /// themselves, and every change made to them.
 struct BotMemoryPage: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     let botId: String
     @State private var memory: JSON = .null
     @State private var memoryError: String?

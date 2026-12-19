@@ -102,7 +102,7 @@ private func stamp(_ time: Double) -> Text {
 
 /// A hit's row: who said it and when, the place it matched.
 struct RoomSearchHitRow: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     let hit: RoomSearchHit
     let terms: [String]
     /// The group's name, where hits of several groups are listed together.
@@ -133,11 +133,10 @@ struct RoomSearchHitRow: View {
 /// Searching one group's messages, from the group's menu (ds-bot's web: the search button in a
 /// group's header). A hit opens the whole message with the lines around it.
 struct RoomSearchSheet: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @Environment(\.dismiss) private var dismiss
     let roomId: String
     @State private var query = ""
-    @State private var searchActive = true
     @State private var answer: Answer?
     @State private var failed = false
     @State private var paging = false
@@ -159,7 +158,7 @@ struct RoomSearchSheet: View {
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .background(Palette.background)
-            .searchable(text: $query, isPresented: $searchActive, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("搜索群里的消息"))
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("搜索群里的消息"))
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
             .navigationTitle(team.room(roomId).map { team.name(of: $0) } ?? String(localized: "搜索群消息"))
@@ -244,7 +243,7 @@ struct RoomSearchSheet: View {
 
 /// A hit opened: the whole message, who said it and when, and the lines around it.
 struct RoomSearchHitPage: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     let hit: RoomSearchHit
     let terms: [String]
 

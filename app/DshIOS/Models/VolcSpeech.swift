@@ -1,7 +1,7 @@
 import AVFoundation
 import Foundation
-import Observation
 import Security
+import Combine
 
 /// Volcengine's speech (豆包语音): streaming recognition for hold-to-talk and calls, synthesis for
 /// calls and voice messages. Reached one of two ways, whichever the user picks (`route`), never
@@ -10,8 +10,7 @@ import Security
 /// credits. Volcengine only takes long-lived keys, so the relay holds the service's key and the
 /// app sends the account's runtime key.
 @MainActor
-@Observable
-final class VolcSpeech {
+final class VolcSpeech: ObservableObject  {
     static let shared = VolcSpeech()
 
     /// How the app reaches Volcengine.
@@ -53,7 +52,7 @@ final class VolcSpeech {
     private static let routeKey = "voiceVolcRoute"
 
     /// The saved key, or nil.
-    private(set) var key: String?
+    @Published private(set) var key: String?
     var resource: Resource {
         didSet { UserDefaults.standard.set(resource.rawValue, forKey: Self.resourceKey) }
     }
@@ -66,12 +65,12 @@ final class VolcSpeech {
             VoiceMessageSync.shared.sync()
         }
     }
-    private var storedRoute: Route
+    @Published private var storedRoute: Route
     /// The Fish Pocket account's runtime key on this device, while signed in.
-    private(set) var fishPocketKey: String?
+    @Published private(set) var fishPocketKey: String?
     /// The relay refused the runtime key: the account issues a new one.
-    @ObservationIgnored var onRuntimeKeyRefused: (() -> Void)?
-    @ObservationIgnored private var lastRepair: Date?
+    var onRuntimeKeyRefused: (() -> Void)?
+    private var lastRepair: Date?
 
     /// What to connect with, on the route picked; nil until that route is set up.
     var credential: VolcCredential? {
@@ -87,7 +86,7 @@ final class VolcSpeech {
 
     var configured: Bool { credential != nil }
 
-    private var synthesis3Credential: VolcCredential?
+    @Published private var synthesis3Credential: VolcCredential?
 
     var synthesis3Enabled: Bool {
         guard let credential else { return false }
@@ -365,7 +364,7 @@ final class VolcTranscriber: SpeechTranscriber {
         level: @escaping @MainActor (Float) -> Void,
         failed: @escaping @MainActor (Error) -> Void
     ) async throws {
-        guard AVAudioApplication.shared.recordPermission == .granted else { throw VoiceError.microphoneDenied }
+        guard dshRecordPermission() == .granted else { throw VoiceError.microphoneDenied }
         let stream = stream
         mic.onChunk = { stream.send(audio: $0, last: false) }
         mic.onLevel = { value in Task { @MainActor in level(value) } }

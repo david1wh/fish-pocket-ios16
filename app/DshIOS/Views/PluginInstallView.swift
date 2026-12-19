@@ -26,7 +26,7 @@ enum PluginInstallPresenter {
             ?? UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
         guard var top = scene?.keyWindow?.rootViewController else { return }
         while let presented = top.presentedViewController, !presented.isBeingDismissed { top = presented }
-        let host = UIHostingController(rootView: PluginInstallSheet().environment(app))
+        let host = UIHostingController(rootView: PluginInstallSheet().dshAppEnvironment(app))
         host.modalPresentationStyle = .pageSheet
         host.sheetPresentationController?.prefersGrabberVisible = true
         delegate.app = app
@@ -44,7 +44,7 @@ enum PluginInstallPresenter {
 
 /// 添加插件: the form, then the install's progress, its result or its failure (P-10).
 struct PluginInstallSheet: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
 
     private var task: PluginInstallTask { app.pluginInstall }
     private var showsForm: Bool { (task.phase == .idle || task.phase == .checking) && task.confirmed == nil }
@@ -75,7 +75,7 @@ struct PluginInstallSheet: View {
                 if showsForm {
                     ToolbarItem(placement: .cancellationAction) { Button("取消") { task.close() } }
                 } else {
-                    ToolbarItem(placement: .topBarTrailing) {
+                    ToolbarItem(placement: .navigationBarTrailing) {
                         Button { task.close() } label: { Image(systemName: "xmark") }
                             .accessibilityLabel("关闭")
                     }
@@ -128,7 +128,7 @@ struct PluginInstallSheet: View {
 /// The first screen: the spec or a folder, and one line on the risk. 安装 is in the toolbar,
 /// where the keyboard never covers it; the registry is a page of its own.
 private struct InstallForm: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @State private var importing = false
     @State private var copying = false
     /// The picked folder, shown by name: its path means nothing to read.
@@ -140,7 +140,7 @@ private struct InstallForm: View {
     private var empty: Bool { task.spec.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var body: some View {
-        @Bindable var task = task
+        let task = task
         Form {
             Section {
                 if let folder, folder.path == task.spec {
@@ -204,7 +204,7 @@ private struct InstallForm: View {
         .scrollContentBackground(.hidden)
         .scrollDismissesKeyboard(.interactively)
         .fileImporter(isPresented: $importing, allowedContentTypes: [.folder]) { adopt($0) }
-        .navigationDestination(isPresented: $task.registryOpen) { InstallRegistryPage() }
+        .navigationDestination(isPresented: dshBinding(task, \.registryOpen)) { InstallRegistryPage() }
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 if checking {
@@ -279,7 +279,7 @@ private struct InstallForm: View {
 /// 安装源: pushed from the form, and by 更换安装源 or a refused address. A choice goes back; a
 /// custom address stays for typing.
 private struct InstallRegistryPage: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @Environment(\.dismiss) private var dismiss
     @State private var customURL = ""
 
@@ -310,7 +310,7 @@ private struct InstallRegistryPage: View {
                         .keyboardType(.URL)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                        .onChange(of: customURL) { _, url in task.choose(.custom(url)) }
+                        .dshOnChangeValue(of: customURL) { url in task.choose(.custom(url)) }
                     if task.registryError {
                         Text("请输入以 http:// 或 https:// 开头的地址").font(.caption).foregroundStyle(Palette.removed)
                     }
@@ -347,7 +347,7 @@ private struct InstallRegistryPage: View {
 
 /// What the install is about: the Host's name, one-liner and version.
 private struct InstallSubject: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
 
     private var task: PluginInstallTask { app.pluginInstall }
 
@@ -388,14 +388,14 @@ private struct InstallSubject: View {
 
 /// The pnpm commands of the run, folded behind 查看安装详情.
 private struct InstallDetails: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
 
     private var task: PluginInstallTask { app.pluginInstall }
 
     var body: some View {
-        @Bindable var task = task
+        let task = task
         if !task.runs.isEmpty {
-            DisclosureGroup(task.detailsOpen ? "收起安装详情" : "查看安装详情", isExpanded: $task.detailsOpen) {
+            DisclosureGroup(task.detailsOpen ? "收起安装详情" : "查看安装详情", isExpanded: dshBinding(task, \.detailsOpen)) {
                 VStack(alignment: .leading, spacing: 12) {
                     ForEach(Array(task.runs.enumerated()), id: \.element.id) { index, run in
                         InstallRunBlock(run: run, badge: badge(index))
@@ -497,7 +497,7 @@ private struct InstallPage<Actions: View>: View {
 
 /// `checking` (market entry) / `starting` / `running` / `cancelling` / `applying` / `unconfirmed`.
 private struct InstallProgress: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
 
     private var task: PluginInstallTask { app.pluginInstall }
 
@@ -563,7 +563,7 @@ private struct InstallProgress: View {
 }
 
 private struct InstallDone: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
 
     private var task: PluginInstallTask { app.pluginInstall }
 
@@ -583,7 +583,7 @@ private struct InstallDone: View {
         VStack(alignment: .leading, spacing: 16) {
             InstallSubject()
             if let wait = task.restartWait {
-                VStack(alignment: .leading, spacing: 12) { EngineRestartSteps(wait: wait, over: task.restarted) }
+                VStack(alignment: .leading, spacing: 12) { EngineRestartSteps(wait: wait, over: self.task.restarted) }
                     .stepsCard()
             }
             ForEach(Array(notes.enumerated()), id: \.offset) { _, note in
@@ -622,7 +622,7 @@ private struct InstallDone: View {
 /// 立即启用 going through: the switch, and for a plugin that loads only at start the engine
 /// restart after it. The sheet closes by itself once the plugin is running.
 private struct InstallEnabling: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
 
     private var task: PluginInstallTask { app.pluginInstall }
 
@@ -635,19 +635,19 @@ private struct InstallEnabling: View {
             InstallSubject()
             VStack(alignment: .leading, spacing: 12) {
                 StepRow(text: String(localized: "启用插件"), state: task.restartWait != nil || task.enableDone ? .done : .active)
-                if let wait = task.restartWait { EngineRestartSteps(wait: wait, over: task.restarted) }
+                if let wait = task.restartWait { EngineRestartSteps(wait: wait, over: self.task.restarted) }
             }
             .stepsCard()
         }
-        .animation(.snappy, value: task.restartWait)
-        .animation(.snappy, value: task.enableDone)
+        .animation(.spring(response: 0.3, dampingFraction: 0.85), value: task.restartWait)
+        .animation(.spring(response: 0.3, dampingFraction: 0.85), value: task.enableDone)
     }
 }
 
 /// The engine restart a plugin change waits for, as two steps: the restart (waiting for running
 /// conversations first, as ios-host does) and the plugins loading again.
 private struct EngineRestartSteps: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     let wait: PluginInstallTask.RestartWait
     /// The restart came and went: both steps done.
     let over: Bool
@@ -701,7 +701,7 @@ private extension View {
 }
 
 private struct InstallFailed: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
 
     private var task: PluginInstallTask { app.pluginInstall }
 
@@ -764,7 +764,7 @@ private struct InstallFailed: View {
 
 /// 询问 AI under an install that went wrong: the new conversation gets this screen's record.
 private struct InstallAsk: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
 
     var body: some View {
         if let record = app.pluginInstall.record {
@@ -775,7 +775,7 @@ private struct InstallAsk: View {
 
 /// The Host has no such request: the outcome cannot be told.
 private struct InstallUnknown: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
 
     var body: some View {
         InstallPage(content: AnyView(
@@ -793,7 +793,7 @@ private struct InstallUnknown: View {
 
 /// A market entry refused at the check: there is no form to go back to.
 private struct InstallConfirmedRefused: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
 
     private var task: PluginInstallTask { app.pluginInstall }
 

@@ -1,7 +1,7 @@
 import ActivityKit
 import Foundation
-import Observation
 import SwiftUI
+import Combine
 
 /// Mirrors agent work onto one Live Activity while the user is away from it: the phone's own
 /// sessions, and the ones on a computer that the phone answers for (`RemoteStore.attention`).
@@ -35,6 +35,8 @@ final class LiveActivityController {
     /// 已完成 still on the lock screen; a return to the app clears it.
     private var finished: Activity<DshActivityAttributes>?
     private var onScreen = true
+    /// iOS 16：替代 withObservationTracking 的订阅集合（每次 observe 重建）。
+    private var observations: [AnyCancellable] = []
     /// The latest running session of this phone, followed while it runs so its current step can
     /// show even when no page has it open (`localSessions` keeps it, as a page does).
     private var held: SessionModel?
@@ -61,7 +63,7 @@ final class LiveActivityController {
             // Left over from a previous launch: nothing updates them any more.
             cleaned = true
             for stale in Activity<DshActivityAttributes>.activities {
-                Task { await stale.end(nil, dismissalPolicy: .immediate) }
+                Task { await dshActivityEndDismiss(stale, dismissalPolicy: .immediate) }
             }
         }
         observe()
@@ -86,7 +88,9 @@ final class LiveActivityController {
         hold(Self.runningSessions(in: app).first?.id)
         let held = held
         // A voice call has its own activity (`CallActivity`): the agent's waits until it ends.
-        let next = withObservationTracking { CallCenter.shared.active ? nil : Self.state(of: app, held: held) } onChange: { [weak self] in
+        // iOS 16：替代 withObservationTracking，订阅所有被读取对象的变化。
+        observations = []
+        let onChange: () -> Void = { [weak self] in
             // Not at once: what it reads changes with every piece of a reply as it streams, and
             // the activity is not drawn that often. A few times a second is as fresh as it shows.
             Task { @MainActor in
@@ -94,6 +98,11 @@ final class LiveActivityController {
                 self?.observe()
             }
         }
+        observations.append(app.dshWillChange(onChange))
+        if let held { observations.append(held.dshWillChange(onChange)) }
+        observations.append(CallCenter.shared.dshWillChange(onChange))
+        if let call = CallCenter.shared.call { observations.append(call.dshWillChange(onChange)) }
+        let next = CallCenter.shared.active ? nil : Self.state(of: app, held: held)
         apply(next)
     }
 
@@ -161,12 +170,18 @@ final class LiveActivityController {
             pendingStep?.cancel()
             pendingStep = nil
             // A new approval, the phone's own or one a computer sends without buttons to answer it here.
-            let alert = next.phase == .approval && (last?.phase != .approval || last?.approval != next.approval || last?.sessionId != next.sessionId)
-                ? AlertConfiguration(title: "等你允许", body: "\(next.title)：\(next.detail ?? "")", sound: .default)
-                : nil
+            let wantsAlert = next.phase == .approval && (last?.phase != .approval || last?.approval != next.approval || last?.sessionId != next.sessionId)
             last = next
             lastSent = .now
-            Task { await activity.update(ActivityContent(state: next, staleDate: nil), alertConfiguration: alert) }
+            if #available(iOS 16.2, *) {
+                let alert = wantsAlert
+                    ? AlertConfiguration(title: "等你允许", body: "\(next.title)：\(next.detail ?? "")", sound: .default)
+                    : nil
+                Task { await activity.update(ActivityContent(state: next, staleDate: nil), alertConfiguration: alert) }
+            } else {
+                // iOS 16.1：没有 AlertConfiguration / ActivityContent，改用旧的 update(using:)。
+                Task { await dshActivityUpdate(activity, state: next) }
+            }
         } else if onScreen {
             guard pendingStart == nil else { return }
             runStartedAt = .now
@@ -186,7 +201,7 @@ final class LiveActivityController {
         guard var state = wanted else { return }
         state.startedAt = runStartedAt ?? state.startedAt
         do {
-            activity = try Activity.request(attributes: DshActivityAttributes(), content: ActivityContent(state: state, staleDate: nil))
+            activity = try dshActivityRequest(attributes: DshActivityAttributes(), state: state)
             last = state
             lastSent = .now
         } catch {
@@ -212,13 +227,13 @@ final class LiveActivityController {
         state.endedAt = endedAt
         let policy: ActivityUIDismissalPolicy = onScreen ? .immediate : .after(.now.addingTimeInterval(5 * 60))
         if !onScreen { finished = activity }
-        Task { await activity.end(ActivityContent(state: state, staleDate: nil), dismissalPolicy: policy) }
+        Task { await dshActivityEnd(activity, state: state, dismissalPolicy: policy) }
     }
 
     private func dismissFinished() {
         guard let finished else { return }
         self.finished = nil
-        Task { await finished.end(nil, dismissalPolicy: .immediate) }
+        Task { await dshActivityEndDismiss(finished, dismissalPolicy: .immediate) }
     }
 
     /// The focus: the oldest approval, then an open question, then the latest running session;

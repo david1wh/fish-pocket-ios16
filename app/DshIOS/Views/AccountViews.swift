@@ -66,7 +66,7 @@ struct PressableCardStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
-            .animation(.snappy(duration: 0.2), value: configuration.isPressed)
+            .animation(.spring(response: 0.2, dampingFraction: 0.85), value: configuration.isPressed)
     }
 }
 
@@ -80,7 +80,7 @@ struct SignInSheet: View {
     /// The Fish Pocket credits alternative; nil hides it.
     var useFishPocket: (() -> Void)?
 
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
     @State private var safari: SFSafariViewController?
@@ -108,7 +108,7 @@ struct SignInSheet: View {
                 actions
             } else {
                 ScrollView { choices }
-                    .scrollBounceBehavior(.basedOnSize)
+                    .dshScrollBounceBehavior(.basedOnSize)
                 Spacer(minLength: 0)
             }
         }
@@ -119,7 +119,7 @@ struct SignInSheet: View {
         .background(Palette.background)
         .presentationDetents([.medium, Self.choicesDetent, .large], selection: $detent)
         // Waiting on the browser needs little room; back to the choices, tall again.
-        .onChange(of: account.attemptActive) { _, active in detent = active ? .medium : Self.choicesDetent }
+        .dshOnChangeValue(of: account.attemptActive) { active in detent = active ? .medium : Self.choicesDetent }
         .presentationDragIndicator(.visible)
         .interactiveDismissDisabled(phase == "committing")
         .task {
@@ -130,7 +130,7 @@ struct SignInSheet: View {
                 if await !start() { dismiss() }
             } else { openBrowserIfNeeded() }
         }
-        .onChange(of: account.view) { _, _ in update() }
+        .dshOnChangeValue(of: account.view) { _ in update() }
         .onDisappear {
             // Closing the dialog gives the attempt up, as on the web; Safari covering it does not.
             guard safari?.presentingViewController == nil else { return }
@@ -278,7 +278,7 @@ struct SignInSheet: View {
 /// usage and top-up, with the API Key alternative and sign-out below.
 /// The DeepSeek API key as a way in of its own (模型设置 › 连接方式): set, replaced or cleared in an alert.
 struct DeepSeekKeyRow: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @State private var keySet = false
     @State private var editing = false
     @State private var draft = ""
@@ -331,7 +331,7 @@ struct DeepSeekKeyRow: View {
 }
 
 struct AccountPage: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @State private var signingIn = false
     @State private var autoStart = false
     @State private var signOutCheck: SignOutCheck?
@@ -368,7 +368,7 @@ struct AccountPage: View {
         .task { await account.refresh() }
         .refreshable { await account.refresh() }
         .sheet(isPresented: $signingIn) {
-            SignInSheet(autoStart: autoStart).environment(app)
+            SignInSheet(autoStart: autoStart).dshAppEnvironment(app)
         }
         .alert("退出登录", isPresented: Binding(get: { signOutCheck != nil }, set: { if !$0 { signOutCheck = nil } }), presenting: signOutCheck) { _ in
             Button("取消", role: .cancel) {}
@@ -554,7 +554,7 @@ struct AccountAvatar: View {
 
 /// Shell notices from the account: the toast line and the notification card.
 struct AccountNotices: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -587,8 +587,8 @@ struct AccountNotices: View {
             }
         }
         .padding(.top, 4)
-        .animation(.snappy, value: app.account.toast)
-        .animation(.snappy, value: app.account.notifications)
+        .animation(.spring(response: 0.3, dampingFraction: 0.85), value: app.account.toast)
+        .animation(.spring(response: 0.3, dampingFraction: 0.85), value: app.account.notifications)
     }
 }
 

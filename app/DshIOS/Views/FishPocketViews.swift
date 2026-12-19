@@ -4,12 +4,12 @@ import SwiftUI
 /// 「我已阅读并同意《用户服务协议》《隐私政策》」 by the sign-in buttons of the mainland edition:
 /// unticked to start with, and signing in waits for it (`FishPocketAccount.signInConsentMissing`).
 struct SignInConsent: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     /// Bumped by a sign-in tried without the box ticked: the row gives a shake.
     var nudge = 0
 
     var body: some View {
-        @Bindable var account = app.fishPocket
+        let account = app.fishPocket
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             Button {
                 account.signInAgreed.toggle()
@@ -115,7 +115,7 @@ struct GlobalEditionNote: View {
 struct FishPocketPage: View {
     /// Opened because a conversation ran out of credits: the page is then about buying more.
     var topUp = false
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @Environment(\.systemLists) private var systemLists
     @State private var selected: String?
     @State private var phoneSheet = false
@@ -164,7 +164,7 @@ struct FishPocketPage: View {
         // The sign-in page, the account, and the page opened when the credits ran out (`topUp`),
         // each a page of its own in usage statistics: a sign-in that brings the account in counts both.
         statsBody.statsPage(account.signedIn ? (topUp ? "fishpocket-topup" : "fishpocket") : "fishpocket-signin")
-            .onChange(of: account.signedIn) { _, signedIn in
+            .dshOnChangeValue(of: account.signedIn) { signedIn in
                 if signedIn { Telemetry.view(topUp ? "fishpocket-topup" : "fishpocket") }
             }
     }
@@ -200,7 +200,7 @@ struct FishPocketPage: View {
                 } else {
                     // Halfway down what the buttons leave of the page.
                     FishPocketIntro()
-                        .containerRelativeFrame(.vertical)
+                        .frame(minHeight: UIScreen.main.bounds.height * 0.55)
                 }
             }
             .frame(maxWidth: 520)
@@ -213,14 +213,14 @@ struct FishPocketPage: View {
         .actionTray(shown: !account.signedIn || (account.canPurchase && chosen != nil)) {
             if account.signedIn { buyBar } else { signInBar }
         }
-        .animation(.snappy, value: account.signedIn)
+        .animation(.spring(response: 0.3, dampingFraction: 0.85), value: account.signedIn)
         // Signed out, the page's own heading is the title.
         .navigationTitle(account.signedIn ? Text(topUp && account.canPurchase ? "购买积分" : "Fish Pocket 账号") : Text(verbatim: ""))
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(isPresented: $recordsOpen) { FishPocketRecordsPage() }
         .modifier(ManageSubscriptions(isPresented: $managingSubscription, group: account.plans.first?.product.subscription?.subscriptionGroupID))
         // Back from the App Store's page: the plan may have changed or been cancelled.
-        .onChange(of: managingSubscription) { _, open in
+        .dshOnChangeValue(of: managingSubscription) { open in
             account.toastHeld = open
             if !open { Task { await account.refresh() } }
         }
@@ -235,13 +235,13 @@ struct FishPocketPage: View {
             if account.signedIn { await account.loadInvites() } else { await account.loadSignInOptions() }
         }
         .refreshable { await account.refresh() }
-        .sheet(isPresented: $phoneSheet) { PhoneSignInSheet().environment(app) }
-        .onChange(of: account.signInAgreed) { _, agreed in
+        .sheet(isPresented: $phoneSheet) { PhoneSignInSheet().dshAppEnvironment(app) }
+        .dshOnChangeValue(of: account.signInAgreed) { agreed in
             if agreed, failure == SignInConsent.missing { failure = nil }
         }
-        .sheet(isPresented: $bindSheet) { PhoneBindingSheet().environment(app).sheetNotices() }
+        .sheet(isPresented: $bindSheet) { PhoneBindingSheet().dshAppEnvironment(app).sheetNotices() }
         // Signed in here just now, in an app that asks for a number: the binding page comes next.
-        .onChange(of: account.signedIn) { _, signedIn in
+        .dshOnChangeValue(of: account.signedIn) { signedIn in
             if signedIn, account.phoneRequired { bindSheet = true }
         }
         .alert("退出登录", isPresented: $confirmingSignOut) {
@@ -317,7 +317,7 @@ struct FishPocketPage: View {
                             selected: chosenID == pack.id
                         ) {
                             Haptics.tap()
-                            withAnimation(.snappy) { selected = pack.id }
+                            withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { selected = pack.id }
                         }
                     }
                 }
@@ -343,7 +343,7 @@ struct FishPocketPage: View {
                             selected: chosenID == plan.id
                         ) {
                             Haptics.tap()
-                            withAnimation(.snappy) { selected = plan.id }
+                            withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { selected = plan.id }
                         }
                     }
                 }
@@ -708,15 +708,15 @@ struct CardSurface: ViewModifier {
 /// 有邀请码？ under the ways to sign in: a friend's code, optional, entered for the account once
 /// it is in. Folded until asked for, or while a code is already typed.
 struct SignInInviteCode: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @State private var unfolded = false
     @FocusState private var focused: Bool
 
     var body: some View {
-        @Bindable var account = app.fishPocket
+        let account = app.fishPocket
         if unfolded || !account.signInInviteCode.isEmpty {
             HStack(spacing: 8) {
-                TextField("邀请码（选填）", text: $account.signInInviteCode)
+                TextField("邀请码（选填）", text: dshBinding(account, \.signInInviteCode))
                     .font(.system(.body, design: .monospaced).weight(.semibold))
                     .keyboardType(.asciiCapable)
                     .textInputAutocapitalization(.characters)
@@ -751,7 +751,7 @@ struct SignInInviteCode: View {
 struct AppleSignInButton: View {
     /// A failure to show; nil clears it.
     let report: (String?) -> Void
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @Environment(\.colorScheme) private var colorScheme
     @State private var nonce = FishPocketAccount.appleNonce()
     @State private var busy = false
@@ -794,7 +794,7 @@ struct AppleSignInButton: View {
 
 /// Phone number and SMS code (mainland China numbers).
 struct PhoneSignInSheet: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @Environment(\.dismiss) private var dismiss
     @State private var phone = ""
     @State private var code = ""
@@ -820,7 +820,7 @@ struct PhoneSignInSheet: View {
     private var canSignIn: Bool { e164 != nil && code.count >= 4 }
 
     var body: some View {
-        @Bindable var account = app.fishPocket
+        let account = app.fishPocket
         NavigationStack {
             List {
                 Section {
@@ -841,7 +841,7 @@ struct PhoneSignInSheet: View {
                     // The line under it starts at the row's edge, not at the button's title.
                     .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
                     if showsInvite {
-                        TextField("邀请码（选填）", text: $account.signInInviteCode)
+                        TextField("邀请码（选填）", text: dshBinding(account, \.signInInviteCode))
                             .keyboardType(.asciiCapable)
                             .textInputAutocapitalization(.characters)
                             .autocorrectionDisabled()
@@ -890,8 +890,8 @@ struct PhoneSignInSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .closeButton(dismiss)
             .onAppear { focus = .phone }
-            .onChange(of: phone) { _, _ in if sentTo != nil, e164 != sentTo { sentTo = nil } }
-            .onChange(of: account.signInAgreed) { _, agreed in
+            .dshOnChangeValue(of: phone) { _ in if sentTo != nil, e164 != sentTo { sentTo = nil } }
+            .dshOnChangeValue(of: account.signInAgreed) { agreed in
                 if agreed, failure == SignInConsent.missing { failure = nil }
             }
         }
@@ -1005,7 +1005,7 @@ enum MainlandPhone {
 /// or a new one in place of the one it has. Unbound, it can be put off (以后再说): only spending
 /// credits waits for it.
 struct PhoneBindingSheet: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @Environment(\.dismiss) private var dismiss
     @State private var phone = ""
     @State private var code = ""
@@ -1094,7 +1094,7 @@ struct PhoneBindingSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .closeButton(dismiss)
             .onAppear { focus = .phone }
-            .onChange(of: phone) { _, _ in if sentTo != nil, e164 != sentTo { sentTo = nil } }
+            .dshOnChangeValue(of: phone) { _ in if sentTo != nil, e164 != sentTo { sentTo = nil } }
         }
         .presentationDetents([.large])
     }
@@ -1232,7 +1232,7 @@ struct FishPocketBalance: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 12)
-        .animation(.snappy, value: balance)
+        .animation(.spring(response: 0.3, dampingFraction: 0.85), value: balance)
         .accessibilityElement(children: .combine)
     }
 }
@@ -1464,11 +1464,8 @@ private struct ManageSubscriptions: ViewModifier {
     let group: String?
 
     func body(content: Content) -> some View {
-        if let group {
-            content.manageSubscriptionsSheet(isPresented: $isPresented, subscriptionGroupID: group)
-        } else {
-            content.manageSubscriptionsSheet(isPresented: $isPresented)
-        }
+        // iOS 16：没有 subscriptionGroupID 版本，统一用系统订阅管理页（列出全部订阅）。
+        content.manageSubscriptionsSheet(isPresented: $isPresented)
     }
 }
 
@@ -1542,7 +1539,7 @@ struct FishPocketTopUpSheet: View {
 
 /// The Fish Pocket toast line (purchases credited, sign-in lost).
 struct FishPocketNotices: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
 
     var body: some View {
         VStack {
@@ -1565,6 +1562,6 @@ struct FishPocketNotices: View {
                     }
             }
         }
-        .animation(.snappy, value: app.fishPocket.toast)
+        .animation(.spring(response: 0.3, dampingFraction: 0.85), value: app.fishPocket.toast)
     }
 }

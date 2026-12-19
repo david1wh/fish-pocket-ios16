@@ -11,7 +11,7 @@ struct RecentPhotos: View {
     let draft: LibraryDraft
     /// What is ticked, for the tray's button.
     @Binding var pick: LibraryPick
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @Environment(\.colorScheme) private var colorScheme
     @State private var picked: [PhotosPickerItem]
     /// Which of them are videos: what the picker says of a photo tapped here, what the draft
@@ -60,14 +60,13 @@ struct RecentPhotos: View {
         Color.clear
             .frame(height: Self.height)
             .overlay(alignment: .bottom) {
-                PhotosPicker(selection: $picked, selectionBehavior: .continuousAndOrdered,
+                PhotosPicker(selection: $picked, selectionBehavior: .ordered,
                              matching: .any(of: [.images, .videos]), preferredItemEncoding: .current,
                              photoLibrary: .shared()) {
                     EmptyView()
                 }
-                .photosPickerStyle(.compact)
-                .photosPickerAccessoryVisibility(.hidden, edges: .all)
-                .photosPickerDisabledCapabilities([.search, .collectionNavigation, .stagingArea, .selectionActions])
+                // iOS 16：photosPickerStyle / accessoryVisibility / disabledCapabilities 是 iOS 17 API，
+                // 这里用系统默认相册选择器样式（iOS 17+ 也统一为默认，视觉略有差异）。
                 .frame(height: Self.height + Self.topGap)
                 // White numbers on the dark ink in both looks: by the tint on iOS 18, by the look
                 // from 26. iOS 17 numbers on its own blue, whatever the tint.
@@ -79,7 +78,7 @@ struct RecentPhotos: View {
             }
             .clipped()
             .onAppear { count() }
-            .onChange(of: picked) { old, new in
+            .dshOnChange(of: picked) { old, new in
                 let now = Set(new.compactMap(\.itemIdentifier))
                 let inDraft = Set(draft.assets())
                 for asset in inDraft.subtracting(now) { draft.remove(asset) }
@@ -170,7 +169,7 @@ extension View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
-        .animation(.snappy(duration: 0.25), value: pick.shown)
+        .animation(.spring(response: 0.25, dampingFraction: 0.85), value: pick.shown)
     }
 }
 

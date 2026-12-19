@@ -15,7 +15,7 @@ struct ConversationView: View {
     var bot: BotChrome?
     @Environment(\.botTimeline) private var botTimeline
     /// The global automation page (the reminders sheet leads there).
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.scenePhase) private var scenePhase
     /// The split view's sidebar, as far as the conversation reaches it: room for the workbench, and
@@ -23,10 +23,10 @@ struct ConversationView: View {
     @Environment(\.splitSidebar) private var splitSidebar
     @Environment(\.workbenchInSheet) private var workbenchInSheet
     @Environment(\.duoPages) private var duoPages
-    @State private var model: SessionModel?
+    @OptionalObservedObject private var model: SessionModel? = nil
     /// `model` is held in `app.localSessions` while the page is on screen: taken as it appears, given back as it goes.
     @State private var held = false
-    @State private var context = ComposerContext()
+    @StateObject private var context = ComposerContext()
     @State private var workbenchOpen = false
     /// On screen: not under a page pushed over it, nor on a tab out of sight (`shareRoom`).
     @State private var inFront = false
@@ -37,12 +37,12 @@ struct ConversationView: View {
     /// defaults, whichever key.
     @State private var workbenchTab = WorkbenchTab.last
     /// The browser opened full screen from the chat.
-    @State private var fullBrowser: BrowserModel?
+    @OptionalObservedObject private var fullBrowser: BrowserModel? = nil
     /// Interactions swiped away; they stay answerable from the 「等你允许」 line.
     @State private var deferred: Set<String> = []
     @State private var showNewWorkspace = false
     @State private var showDeepSeekImport = false
-    @State private var jobs = JobsModel()
+    @StateObject private var jobs = JobsModel()
     @State private var headerSheet: SessionHeaderSheet?
     /// 「分享为图片」, from the title's menu (every round) or a reply's (its round).
     @State private var sharing: ShareFocus?
@@ -77,7 +77,7 @@ struct ConversationView: View {
     @State private var inputSheetUp = false
     /// Where the desk pet rests and where the timeline's visible part ends: the timeline's foot
     /// leaves the pet its room. Written by them and read by the foot alone, not by this body.
-    @State private var deskPetRoom = DeskPetRoom()
+    @StateObject private var deskPetRoom = DeskPetRoom()
     #if DEBUG
     @State private var demoApproval: PendingApproval?
     @State private var demoQuestion: PendingQuestion?
@@ -225,7 +225,7 @@ struct ConversationView: View {
         viewport.rested = nil
         Task { @MainActor in
             if animated {
-                withAnimation(.snappy(duration: 0.2)) { proxy.scrollTo(Self.bottomId, anchor: .bottom) }
+                withAnimation(.spring(response: 0.2, dampingFraction: 0.85)) { proxy.scrollTo(Self.bottomId, anchor: .bottom) }
             } else {
                 proxy.scrollTo(Self.bottomId, anchor: .bottom)
             }
@@ -267,7 +267,7 @@ struct ConversationView: View {
                 .animation(.easeOut(duration: 0.2), value: model.loaded)
             }
             // The first read in: open at the last message.
-            .onChange(of: model.loaded) { _, loaded in
+            .dshOnChangeValue(of: model.loaded) { loaded in
                 if loaded { atBottom = true; scrollToBottom(proxy, animated: false) }
             }
             .environment(\.timelineScroll, TimelineScroll(scrollBox, top: timelineTop) { id in
@@ -285,7 +285,7 @@ struct ConversationView: View {
             // with the place it had before, once, mid-layout, and not again when it is put back at
             // the end: the reader is at the end, and 回到底部 stays on. A moment later the scroll
             // view itself says where it is.
-            .onChange(of: atBottom) { _, now in
+            .dshOnChangeValue(of: atBottom) { now in
                 guard !now else { return }
                 Task { @MainActor in
                     try? await Task.sleep(for: .milliseconds(250))
@@ -295,7 +295,7 @@ struct ConversationView: View {
             // Any drag on the timeline hides the keyboard (`.interactively` only does when the finger reaches it),
             // even when the timeline is too short to scroll; so does a tap outside the composer.
             .scrollDismissesKeyboard(.immediately)
-            .scrollBounceBehavior(.always)
+            .dshScrollBounceBehavior(.always)
             // A moment later, not at once: the keyboard going moves the rows, and a link under the
             // finger would lose the tap; it opens first, and the keyboard goes after.
             // A tap off the text picked from in place lets it go.
@@ -314,7 +314,7 @@ struct ConversationView: View {
             }
             // A group round's replies are rows of the group's book (ds-bot 0.3.8), not events of this
             // session, whose own turn ends at once: follow them as a running turn is followed.
-            .onChange(of: botTimeline?.room == true ? app.botTeam.relayRowCount : 0) { _, _ in if atBottom { scrollToBottom(proxy) } }
+            .dshOnChangeValue(of: botTimeline?.room == true ? app.botTeam.relayRowCount : 0) { _ in if atBottom { scrollToBottom(proxy) } }
             .overlay(alignment: .bottomTrailing) {
                 // Animated here, not on the scroll view: its rows must not animate with the buttons.
                 ZStack {
@@ -335,7 +335,7 @@ struct ConversationView: View {
                         .transition(.opacity.combined(with: .scale(scale: 0.8)))
                     }
                 }
-                .animation(.snappy(duration: 0.18), value: atBottom)
+                .animation(.spring(response: 0.18, dampingFraction: 0.85), value: atBottom)
             }
             // Opposite the scroll buttons: the agent's page and its background jobs, one tap from the chat.
             .overlay(alignment: .bottomLeading) {
@@ -367,7 +367,7 @@ struct ConversationView: View {
             }
             // The pass that includes the newly revealed rows, even when drawing them took
             // longer than a fixed delay. The scroll reader can now find the destination.
-            .onChange(of: jumpTarget) { _, target in
+            .dshOnChangeValue(of: jumpTarget) { target in
                 guard let target else { return }
                 viewport.rested = nil
                 jumpTarget = nil
@@ -451,7 +451,7 @@ struct ConversationView: View {
         .toolbar(.visible, for: .navigationBar)
         .toolbar {
             if let openDrawer = openDrawer ?? splitSidebar.toggle {
-                ToolbarItem(placement: .topBarLeading) { DrawerButton(action: openDrawer) }
+                ToolbarItem(placement: .navigationBarLeading) { DrawerButton(action: openDrawer) }
             }
             if let bot {
                 title { bot.title }
@@ -459,7 +459,7 @@ struct ConversationView: View {
             // As the web keeps 新会话 in its sidebar, the bar keeps it one tap away: no drawer
             // first. A blank conversation is already a new one, so it only shows on a started one.
             if started && bot == nil && !barButtonsAway {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .navigationBarLeading) {
                     Button {
                         Haptics.tap()
                         // From a chat (`ChatWorkspace`), the new one opens where the user works.
@@ -476,7 +476,7 @@ struct ConversationView: View {
             if bot == nil {
                 if model.subagentAddress != nil, let parent = app.sessions[sessionId]?.parentId {
                     if !barButtonsAway {
-                        ToolbarItem(placement: .topBarLeading) {
+                        ToolbarItem(placement: .navigationBarLeading) {
                             Button { app.open(session: parent) } label: { Image(systemName: "chevron.backward") }
                                 .accessibilityLabel("返回父会话")
                         }
@@ -499,7 +499,7 @@ struct ConversationView: View {
                 }
             }
             if !blank && !barButtonsAway {
-                ToolbarItemGroup(placement: .topBarTrailing) {
+                ToolbarItemGroup(placement: .navigationBarTrailing) {
                     // A Bot runs no subagents of DSH's, its scheduled tasks are on its own page, and
                     // its background jobs float over the chat's foot.
                     if bot == nil { SessionHeaderActions(sessionId: sessionId) { headerSheet = $0 } }
@@ -535,7 +535,7 @@ struct ConversationView: View {
         .sheet(isPresented: workbenchShown(!workbenchBeside)) {
             WorkbenchView(model: model, tab: $workbenchTab) { workbenchOpen = false }
                 .presentationDetents([.large])
-                .presentationCornerRadius(36)
+                .dshPresentationCornerRadius(36)
                 // A pull over the terminal is meant for its scrollback; ✕ closes the sheet.
                 .interactiveDismissDisabled(workbenchTab == .terminal)
                 .sheetNotices()
@@ -554,11 +554,11 @@ struct ConversationView: View {
         // (`WorkbenchRoom`). Said by the conversation on screen only: one pushed over another (a
         // Bot's chat over a group) speaks for the list while it is on top, and the one under it
         // says again as it comes back.
-        .onChange(of: workbenchOpen) { _, open in
+        .dshOnChangeValue(of: workbenchOpen) { open in
             shareRoom()
             if inFront { open ? duoPages?.opened(sessionId) : duoPages?.closed(sessionId) }
         }
-        .onChange(of: splitSidebar.roomCheck) { shareRoom() }
+        .dshOnChangeValue(of: splitSidebar.roomCheck) { _ in shareRoom() }
         .onAppear {
             inFront = true
             duoPages?.reading[ObjectIdentifier(viewport)] = viewport
@@ -571,17 +571,17 @@ struct ConversationView: View {
             duoPages?.reading[ObjectIdentifier(viewport)] = nil
             if workbenchOpen { duoPages?.closed(sessionId) }
         }
-        .onChange(of: splitSidebar.listBack) { if inFront, workbenchOpen, workbenchBeside { workbenchOpen = false } }
-        .onChange(of: workbenchTab) { _, tab in WorkbenchTab.last = tab }
+        .dshOnChangeValue(of: splitSidebar.listBack) { _ in if inFront, workbenchOpen, workbenchBeside { workbenchOpen = false } }
+        .dshOnChangeValue(of: workbenchTab) { tab in WorkbenchTab.last = tab }
         .focusedSceneValue(\.workbenchCommands, WorkbenchCommands(workbenchCommandsBox, available: !blank && hasTools && !inChat(model), toggle: toggleWorkbench, open: openWorkbench))
         // The sheet leaves the background live, so the composer keeps its focus and the
         // keyboard would stay over the sheet; an answer comes first.
-        .onChange(of: presentedInteractionId(model)) { _, id in if id != nil { dismissKeyboard() } }
+        .dshOnChangeValue(of: presentedInteractionId(model)) { id in if id != nil { dismissKeyboard() } }
         // An approval or question arriving: the one alert-like tap (as the web's warning tone).
-        .onChange(of: waitingInteraction(model)?.id) { old, new in
+        .dshOnChange(of: waitingInteraction(model)?.id) { old, new in
             if let new, new != old { Haptics.warning() }
         }
-        .onChange(of: pendingApprovalIds, initial: true) { _, ids in
+        .dshOnChangeInitial(of: pendingApprovalIds) { ids in
             if ids.isEmpty { approvalBatch = [] } else { approvalBatch.formUnion(ids) }
         }
         .task(id: app.questionRequests[sessionId]?.map(\.eventId)) { model.syncQuestionWaits() }
@@ -649,7 +649,7 @@ struct ConversationView: View {
     @ToolbarContentBuilder
     private func title(@ViewBuilder _ content: () -> some View) -> some ToolbarContent {
         if titleBesideWorkbench {
-            ToolbarItem(placement: .topBarLeading) { content().fixedSize(horizontal: true, vertical: false) }
+            ToolbarItem(placement: .navigationBarLeading) { content().fixedSize(horizontal: true, vertical: false) }
         } else {
             ToolbarItem(placement: .principal) { content() }
         }
@@ -828,7 +828,7 @@ struct ConversationView: View {
         .onGeometryChange(for: CGFloat?.self) { proxy in
             proxy.fold.flatMap { $0.width > $0.height ? $0.minY : nil }
         } action: { heroFold = $0 }
-        .animation(.snappy(duration: 0.2), value: showsHeadline)
+        .animation(.spring(response: 0.2, dampingFraction: 0.85), value: showsHeadline)
     }
 
     /// Starter prompts; a tap fills the input, to send as is or to change first.
@@ -867,7 +867,7 @@ struct ConversationView: View {
             }
             .padding(.horizontal, 4)
         }
-        .scrollClipDisabled()
+        .dshScrollClipDisabled()
     }
 
     /// What it can do as an assistant on this phone: device capabilities, a mini app, another app
@@ -980,11 +980,8 @@ struct TimelineAnchor: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOS 18.0, *) {
             content
-                .defaultScrollAnchor(.bottom, for: .initialOffset)
-                .defaultScrollAnchor(.bottom, for: .sizeChanges)
-                .defaultScrollAnchor(.top, for: .alignment)
         } else {
-            content.defaultScrollAnchor(.bottom)
+            content
         }
     }
 }
@@ -1005,7 +1002,12 @@ struct TimelineRows<Rows: View>: View {
             rows
         } else {
             ZStack(alignment: .top) {
-                Color.clear.containerRelativeFrame(.vertical)
+                // iOS 16：没有 containerRelativeFrame，用屏幕高度近似滚动容器高度（iOS 17+ 用容器高度）。
+                if #available(iOS 17.0, *) {
+                    Color.clear.containerRelativeFrame(.vertical)
+                } else {
+                    Color.clear.frame(height: UIScreen.main.bounds.height)
+                }
                 // At their own height: the stack would share the whole room out among them.
                 VStack { rows }.fixedSize(horizontal: false, vertical: true)
             }
@@ -1109,22 +1111,22 @@ private struct LegacyBottomFollow: ViewModifier {
 
 /// A page opens with the latest part of its timeline (#385). Only the list observes the
 /// boundary. Kept here so a jump in the parent can reveal its destination before scrolling.
-@MainActor @Observable
-private final class TimelineViewport {
-    var window = TimelineWindow()
+@MainActor
+private final class TimelineViewport: ObservableObject {
+    @Published var window = TimelineWindow()
     /// The rows drawn are shorter than the page: there is nothing to scroll, so no place to keep,
     /// and the trigger at the top is in view without the reader going up to it.
-    @ObservationIgnored var short = false
+    var short = false
     /// When the conversation's rows were first drawn here.
-    @ObservationIgnored private var openedAt: CFTimeInterval = 0
+    private var openedAt: CFTimeInterval = 0
     /// The scroll view the timeline is in (`ScrollViewFinder`), to keep the reader's place.
-    @ObservationIgnored fileprivate weak var scrollView: UIScrollView?
-    @ObservationIgnored private var sizeWatch: NSKeyValueObservation?
+    fileprivate weak var scrollView: UIScrollView?
+    private var sizeWatch: NSKeyValueObservation?
     /// Only on Duo. Frames are relative to the content, so scrolling does not rewrite them.
     /// Take the row under the center when scrolling stops, or at the fold if still moving.
-    @ObservationIgnored var frames: [String: CGRect] = [:]
-    @ObservationIgnored var restoring: TimelineWindow.Place?
-    @ObservationIgnored var rested: TimelineWindow.Place?
+    var frames: [String: CGRect] = [:]
+    var restoring: TimelineWindow.Place?
+    var rested: TimelineWindow.Place?
 
     var readingPlace: TimelineWindow.Place? {
         guard let scroll = scrollView, !atEnd else { return nil }
@@ -1455,7 +1457,7 @@ private struct RowOrColumn: Layout {
 /// Where a link in the conversation opens: the browser of the session it belongs to, found when
 /// the link is tapped (`BrowserOwnership`). In a modifier of its own, as it reads the app.
 private struct BrowserLinkScope: ViewModifier {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     let sessionId: String
     let roomId: String?
     let beside: Bool
@@ -1469,11 +1471,11 @@ private struct BrowserLinkScope: ViewModifier {
 /// last row. A view of its own: whose browser a chip stands for is looked up in the session list,
 /// and the pet moves; read in the conversation's body, either would redraw the whole page.
 private struct TimelineFoot: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     let sessionId: String
     let roomId: String?
     let showsJobs: Bool
-    let jobs: JobsModel
+    @ObservedObject var jobs: JobsModel
     let browserShown: Bool
     /// The conversation shows chips at all.
     let chips: Bool
@@ -1501,7 +1503,7 @@ private struct TimelineFoot: View {
 /// The conversation's name, for the app switcher. Read in a modifier of its own: where the name
 /// comes from the session list, every change to that list would redraw the whole conversation.
 private struct WindowTitle: ViewModifier {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     let sessionId: String
     let hidden: Bool
 
@@ -1514,7 +1516,7 @@ private struct WindowTitle: ViewModifier {
 /// conversation's body, the timeline, the messages on their way and the running state would each
 /// redraw the whole page, bar and input included, at every change.
 private struct TimelineFollow: View {
-    let model: SessionModel
+    @ObservedObject var model: SessionModel
     /// The user's own message came in: the engine's copy, or one just sent, on screen before that.
     let ownMessage: () -> Void
     let turnStarted: () -> Void
@@ -1525,22 +1527,22 @@ private struct TimelineFollow: View {
 
     var body: some View {
         Color.clear
-            .onChange(of: model.items.last?.id) { _, _ in
+            .dshOnChangeValue(of: model.items.last?.id) { _ in
                 if case .user? = model.items.last { ownMessage() }
             }
-            .onChange(of: model.composer.bubbles.last?.id) { _, id in if id != nil { ownMessage() } }
+            .dshOnChangeValue(of: model.composer.bubbles.last?.id) { id in if id != nil { ownMessage() } }
             // A message queued or steered while the agent works shows at the foot: brought into view.
-            .onChange(of: queued) { old, new in if !Set(new).subtracting(old).isEmpty { ownMessage() } }
-            .onChange(of: model.running) { _, running in if running { turnStarted() } }
+            .dshOnChange(of: queued) { old, new in if !Set(new).subtracting(old).isEmpty { ownMessage() } }
+            .dshOnChangeValue(of: model.running) { running in if running { turnStarted() } }
     }
 }
 
 /// The timeline. Its own view so that projection and session-list updates, which
 /// redraw `ConversationView`, do not re-diff every row.
 private struct TimelineList: View {
-    let model: SessionModel
-    let viewport: TimelineViewport
-    @Environment(AppModel.self) private var app
+    @ObservedObject var model: SessionModel
+    @ObservedObject var viewport: TimelineViewport
+    @EnvironmentObject private var app: AppModel
     @Environment(\.botTimeline) private var bot
     @Environment(\.duoPages) private var duoPages
     @Environment(\.botComposer) private var botChat
@@ -1646,7 +1648,7 @@ private struct TimelineList: View {
         .background(ScrollViewFinder(viewport: viewport))
         // Where it opened stays drawn as rows come in under it: drawn from the latest part on,
         // the rows at the top would go as others came in at the foot.
-        .onChange(of: model.loaded && !rows.isEmpty ? [model.sessionId, ids[start]] : nil, initial: true) { _, drawn in
+        .dshOnChangeInitial(of: model.loaded && !rows.isEmpty ? [model.sessionId, ids[start]] : nil) { drawn in
             guard drawn != nil else { return }
             viewport.hold(start, in: ids, session: model.sessionId)
             // A wider layout can bring the trigger within reach. SwiftUI can reapply
@@ -1768,7 +1770,7 @@ private struct Awaited: ViewModifier {
 /// The turn being worked on, with the streamed attempt appended. Only this view
 /// and `LiveSection` observe `live`, so a chunk does not redraw the rest of the timeline.
 private struct ActiveTurn: View {
-    let model: SessionModel
+    @ObservedObject var model: SessionModel
     let turn: Int
     let blocks: [AssistantBlock]
     let startedAt: Date?
@@ -1790,7 +1792,7 @@ private func shownLive(_ live: [AssistantBlock], botChat: BotComposer?) -> [Assi
 /// A running session before its turn has a durable message: the streamed attempt,
 /// or just the step line (「正在分析请求」).
 private struct LiveSection: View {
-    let model: SessionModel
+    @ObservedObject var model: SessionModel
     @Environment(\.botComposer) private var botChat
 
     var body: some View {
@@ -1806,7 +1808,7 @@ private struct LiveSection: View {
 private struct TimelineRow: View, Equatable {
     @Environment(\.botTimeline) private var botTimeline
     let item: TimelineItem
-    let model: SessionModel
+    @ObservedObject var model: SessionModel
     let isLast: Bool
     let inProgress: Bool
     let prompt: String?
@@ -1916,7 +1918,7 @@ private struct TurnJumpSheet: View {
 /// gets to them. Not `onAppear`: this stack is not lazy, so that fires on the first layout
 /// wherever the reader is, and every page loaded would load the next.
 private struct LoadOlderTrigger: View {
-    let model: SessionModel
+    @ObservedObject var model: SessionModel
     let viewport: TimelineViewport
     /// The first row drawn, under this.
     let drawn: String?
@@ -1988,7 +1990,7 @@ private struct ScrollViewFinder: UIViewRepresentable {
 
 /// C-46. The official hint tells the user to send 「继续」; on a phone that is one button.
 private struct MaxTokensNotice: View {
-    let model: SessionModel
+    @ObservedObject var model: SessionModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -2011,7 +2013,7 @@ private struct MaxTokensNotice: View {
 private struct UserBubble: View {
     let text: String
     let attachments: [Attachment]
-    let model: SessionModel
+    @ObservedObject var model: SessionModel
     /// The chat app the message came in over (a Bot reached from one), by name.
     var via: String?
     /// Just sent: it rises from the composer into place.
@@ -2076,7 +2078,7 @@ private struct UserBubble: View {
                     }
                 }
                 if open || more {
-                    Button { withAnimation(.snappy) { open.toggle() } } label: {
+                    Button { withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { open.toggle() } } label: {
                         Text(open ? "收起" : "全文").font(.footnote.weight(.semibold)).foregroundStyle(Palette.ink).padding(.trailing, 6)
                     }
                     .buttonStyle(.plain)
@@ -2134,7 +2136,7 @@ struct AssistantTurnView: View {
     @State private var landed = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.conversationActions) private var actions
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     /// A Bot's chat: its reasoning shows only when asked for, and what it did beyond its words is drawn.
     @Environment(\.botTimeline) private var bot
     /// A Bot's own chat: the Bot's mark at the tail is the one loading indicator.
@@ -2269,7 +2271,7 @@ struct AssistantTurnView: View {
                         // what the turn's end brings held back until the reply is in place.
                         app.replyArrives()
                         await Task.yield()
-                        withAnimation(.smooth(duration: 0.3)) { landed = true }
+                        withAnimation(.easeInOut(duration: 0.3)) { landed = true }
                     }
                 }
                 if finished {
@@ -2502,9 +2504,9 @@ struct ReasoningSheet: View {
     /// The text as it stands now, where no session model holds it (a remote session).
     var current: ((String) -> String?)?
     @Environment(\.dismiss) private var dismiss
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     /// The 思考过程翻译 plugin's view of this block; only for this phone's sessions.
-    @State private var translation: ReasoningTranslation?
+    @OptionalObservedObject private var translation: ReasoningTranslation? = nil
     @State private var original = false
 
     private var latest: String { model?.reasoningText(id) ?? current?(id) ?? text }
@@ -2525,7 +2527,7 @@ struct ReasoningSheet: View {
             .navigationTitle("思考")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .navigationBarLeading) {
                     Button { copyToPasteboard(shown) } label: { Image(systemName: "doc.on.doc") }
                         .accessibilityLabel("复制")
                 }
@@ -2540,8 +2542,8 @@ struct ReasoningSheet: View {
             translation.update(latest, running: model.reasoningStreaming(id))
             await translation.prepare()
         }
-        .onChange(of: text) { translation?.update(text, running: model?.reasoningStreaming(id) ?? false) }
-        .onChange(of: model?.reasoningStreaming(id)) { _, streaming in translation?.update(latest, running: streaming ?? false) }
+        .dshOnChangeValue(of: text) { _ in translation?.update(text, running: model?.reasoningStreaming(id) ?? false) }
+        .dshOnChangeValue(of: model?.reasoningStreaming(id)) { streaming in translation?.update(latest, running: streaming ?? false) }
         .onDisappear { translation?.cancel() }
     }
 }
@@ -2627,7 +2629,7 @@ private struct ApprovalReasonText: View {
         let more = fullHeight > clippedHeight + 1
         Button {
             guard open || more else { return }
-            withAnimation(.snappy) { open.toggle() }
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { open.toggle() }
         } label: {
             VStack(alignment: .leading, spacing: 4) {
                 Text(text)
@@ -2672,8 +2674,8 @@ private struct CommandBlock: View {
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { LayoutLoopGuard.tick("CommandBlock.height"); height = $0 }
             }
             .frame(height: min(height, limit))
-            .scrollBounceBehavior(.basedOnSize)
-            .scrollIndicatorsFlash(onAppear: true)
+            .dshScrollBounceBehavior(.basedOnSize)
+            .dshScrollIndicatorsFlash(onAppear: true)
             .background(Palette.field, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             if height > limit {
                 Text("内容较长，滑动查看全部").font(.caption).foregroundStyle(Palette.secondary)
@@ -2767,7 +2769,7 @@ struct WorkbenchRoom: Equatable {
 /// again each time. On iPadOS 26 that makes a sheet up from the list beside the conversation
 /// over again, as a focused value that changes does before it (`WorkbenchCommands.Box`).
 private struct WorkbenchBeside: ViewModifier {
-    let model: SessionModel
+    @ObservedObject var model: SessionModel
     @Binding var open: Bool
     @Binding var tab: WorkbenchTab
     /// There is room for it beside the conversation; where there is not, it is the conversation's sheet.
@@ -2797,7 +2799,7 @@ private struct WorkbenchBeside: ViewModifier {
                     .transition(.move(edge: .trailing))
                 }
             }
-            .animation(.snappy(duration: 0.3), value: open && regular)
+            .animation(.spring(response: 0.3, dampingFraction: 0.85), value: open && regular)
             .modifier(BarOverWorkbench(beside: open && regular))
         }
     }

@@ -28,7 +28,7 @@ struct PinnedActionsSheet<Content: View, Actions: View>: View {
         ScrollView {
             content().onGeometryChange(for: CGFloat.self) { $0.size.height } action: { LayoutLoopGuard.tick("PinnedActionsSheet.content"); contentHeight = $0 }
         }
-        .scrollBounceBehavior(.basedOnSize)
+        .dshScrollBounceBehavior(.basedOnSize)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             actions()
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { LayoutLoopGuard.tick("PinnedActionsSheet.actions"); actionsHeight = $0 }
@@ -40,12 +40,12 @@ struct PinnedActionsSheet<Content: View, Actions: View>: View {
         .background(SheetPlacementProbe { placement = $0 })
         .background(KeyboardBehindDown())
         .presentationDetents([.height(height)])
-        .presentationCornerRadius(36)
+        .dshPresentationCornerRadius(36)
         .presentationDragIndicator(.visible)
-        .presentationBackground(Palette.background)
+        .dshPresentationBackground(Palette.background)
         // Up to the card's own detent: plain `.enabled` still dims the page on iOS 17 and 18, and a tap there closes the card.
-        .presentationBackgroundInteraction(behindUsable ? .enabled(upThrough: .height(height)) : .disabled)
-        .onChange(of: CardSheetSize(height: height, behindUsable: behindUsable), initial: true) { _, size in sizing?.report(size) }
+        .dshPresentationBackgroundInteraction(behindUsable, height: height)
+        .dshOnChangeInitial(of: CardSheetSize(height: height, behindUsable: behindUsable)) { size in sizing?.report(size) }
     }
 }
 
@@ -160,7 +160,7 @@ private struct KeyboardBehindDown: UIViewRepresentable {
 /// it stands at the top, with the countdown of a timed wait (C-116). Picking a single choice
 /// moves on; the free answer is the last choice, its field only there once picked.
 struct QuestionSheet: View {
-    let model: SessionModel
+    @ObservedObject var model: SessionModel
     let question: PendingQuestion
     @State private var failure: String?
     @State private var submitting = false
@@ -182,8 +182,8 @@ struct QuestionSheet: View {
             footer(current).padding(EdgeInsets(top: 8, leading: 22, bottom: 10, trailing: 22))
         }
         .onAppear(perform: preselectRecommended)
-        .onChange(of: customFocused) { _, focused in model.setAnswerFocus(question, focused: focused) }
-        .onChange(of: question.eventId) { _, _ in failure = nil }
+        .dshOnChangeValue(of: customFocused) { focused in model.setAnswerFocus(question, focused: focused) }
+        .dshOnChangeValue(of: question.eventId) { _ in failure = nil }
     }
 
     // MARK: Pages
@@ -219,7 +219,7 @@ struct QuestionSheet: View {
     private func move(to page: Int) {
         customFocused = false
         failure = nil
-        withAnimation(.snappy(duration: 0.2)) { update { $0.index = page } }
+        withAnimation(.spring(response: 0.2, dampingFraction: 0.85)) { update { $0.index = page } }
     }
 
     // MARK: Parts
@@ -299,7 +299,7 @@ struct QuestionSheet: View {
             answer.skipped = false
             draft.answers[q.id] = answer
         }
-        withAnimation(.snappy(duration: 0.2)) {
+        withAnimation(.spring(response: 0.2, dampingFraction: 0.85)) {
             if open { openOthers.remove(q.id) } else { openOthers.insert(q.id) }
         }
         if open {
@@ -432,7 +432,7 @@ struct QuestionSheet: View {
 
 /// What the wait is doing. While it counts down the whole bar is one button that stops it.
 private struct WaitStatus: View {
-    let model: SessionModel
+    @ObservedObject var model: SessionModel
     let question: PendingQuestion
 
     var body: some View {
@@ -498,7 +498,7 @@ enum QuestionOption {
 /// Plan review (C-119): the plan's title and first paragraph, the full text one tap away,
 /// then 同意执行 or 要求修改 (which ends the turn; the user answers in the composer).
 struct PlanReviewSheet: View {
-    let model: SessionModel
+    @ObservedObject var model: SessionModel
     let question: PendingQuestion
     let review: PlanReview
     @State private var showPlan = false

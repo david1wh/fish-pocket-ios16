@@ -3,9 +3,10 @@ import WidgetKit
 
 /// 我的应用 on the home screen: the apps the user picked (the newest ones until they pick),
 /// each one tap away. Opening one needs no engine.
+/// iOS 17+ 的可配置版本（AppIntentConfiguration）。
 struct MiniAppsWidget: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: MiniAppCatalog.widgetKind, intent: MiniAppsWidgetIntent.self, provider: MiniAppsProvider()) { entry in
+        StaticConfiguration(kind: MiniAppCatalog.widgetKind, provider: MiniAppsStaticProvider()) { entry in
             MiniAppsWidgetView(entry: entry)
         }
         .configurationDisplayName("Mini Apps")
@@ -19,6 +20,7 @@ struct MiniAppsEntry: TimelineEntry {
     let apps: [MiniAppSummary]
 }
 
+@available(iOS 17.0, *)
 struct MiniAppsProvider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> MiniAppsEntry {
         MiniAppsEntry(date: .now, apps: [MiniAppSummary(id: "demo", name: String(localized: "记账本"), icon: "💰", color: "#FF9500")])
@@ -41,6 +43,28 @@ struct MiniAppsProvider: AppIntentTimelineProvider {
     }
 }
 
+
+struct MiniAppsStaticProvider: TimelineProvider {
+    func placeholder(in context: Context) -> MiniAppsEntry {
+        MiniAppsEntry(date: .now, apps: [MiniAppSummary(id: "demo", name: String(localized: "记账本"), icon: "💰", color: "#FF9500")])
+    }
+
+    func getSnapshot(in context: Context, completion: @escaping (MiniAppsEntry) -> Void) {
+        completion(entry(context))
+    }
+
+    func getTimeline(in context: Context, completion: @escaping (Timeline<MiniAppsEntry>) -> Void) {
+        completion(Timeline(entries: [entry(context)], policy: .never))
+    }
+
+    /// No configuration on iOS 16: the newest apps, as many as the family shows.
+    private func entry(_ context: Context) -> MiniAppsEntry {
+        let all = MiniAppCatalog.read()
+        let limit = context.family == .systemSmall ? 1 : 4
+        return MiniAppsEntry(date: .now, apps: Array(all.prefix(limit)))
+    }
+}
+
 private struct MiniAppsWidgetView: View {
     let entry: MiniAppsEntry
     @Environment(\.widgetFamily) private var family
@@ -55,7 +79,7 @@ private struct MiniAppsWidgetView: View {
                 medium
             }
         }
-        .containerBackground(WidgetPalette.background, for: .widget)
+        .background(WidgetPalette.background)
     }
 
     @ViewBuilder

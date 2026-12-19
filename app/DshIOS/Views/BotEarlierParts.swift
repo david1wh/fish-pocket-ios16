@@ -6,7 +6,7 @@ import SwiftUI
 /// first page loads as soon as the start of the current part is in, the next ones as the reader
 /// nears the top, and a line with the time each part started stands between the parts.
 struct BotEarlierParts: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @Environment(\.timelineScroll) private var scroll
     let sessionId: String
     @State private var items: [JSON] = []

@@ -5,7 +5,7 @@ import SwiftUI
 /// the Agent presets' rosters; global plugins are shared by the system and every
 /// session. Read once per visit, as on the web.
 struct PluginInventoryPage: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @State private var snapshot: JSON?
     @State private var failed = false
     @State private var query = ""
@@ -164,7 +164,7 @@ private struct InventoryCard: View {
             if expanded { details }
         }
         .contentShape(Rectangle())
-        .onTapGesture { withAnimation(.snappy) { expanded.toggle() } }
+        .onTapGesture { withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { expanded.toggle() } }
     }
 
     @ViewBuilder

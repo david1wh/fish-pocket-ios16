@@ -1,7 +1,7 @@
 import ImageIO
-import Observation
 import UIKit
 import UniformTypeIdentifiers
+import Combine
 
 struct StoredDeskPet: Codable, Identifiable, Equatable, Sendable {
     let id: UUID
@@ -23,14 +23,13 @@ struct StoredDeskPet: Codable, Identifiable, Equatable, Sendable {
 }
 
 @MainActor
-@Observable
-final class DeskPetLibrary {
+final class DeskPetLibrary: ObservableObject  {
     static let shared = DeskPetLibrary()
     private nonisolated static let maxBytes = 16 << 20
-    private(set) var pets: [StoredDeskPet] = []
-    private(set) var keyboard: WorkshopKeyboard?
-    var preview: StoredDeskPet?
-    var importPreview: ImportPreview?
+    @Published private(set) var pets: [StoredDeskPet] = []
+    @Published private(set) var keyboard: WorkshopKeyboard?
+    @Published var preview: StoredDeskPet?
+    @Published var importPreview: ImportPreview?
     private let root = URL.applicationSupportDirectory.appending(path: "DeskPets", directoryHint: .isDirectory)
 
     var styles: [DeskPetStyle] { DeskPetStyle.builtIn + pets.map(DeskPetStyle.custom) }

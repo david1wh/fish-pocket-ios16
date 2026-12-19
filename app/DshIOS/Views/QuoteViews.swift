@@ -44,7 +44,7 @@ struct QuotePreview: View {
                 }
                 .contentShape(Rectangle())
                 .onTapGesture { if clipped { showAll = true } }
-                .popover(isPresented: $showAll) { whole.presentationCompactAdaptation(.popover) }
+                .popover(isPresented: $showAll) { whole.dshPresentationCompactAdaptationPopover() }
                 .accessibilityLabel(Text("引用：\(text)"))
                 .accessibilityAddTraits(clipped ? .isButton : [])
         }
@@ -73,7 +73,7 @@ struct QuoteRail: View {
         if !quotes.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(Array(quotes.enumerated()), id: \.offset) { index, quote in
-                    QuotePreview(text: quote) { withAnimation(.snappy(duration: 0.18)) { remove(index) } }
+                    QuotePreview(text: quote) { withAnimation(.spring(response: 0.18, dampingFraction: 0.85)) { remove(index) } }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

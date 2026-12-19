@@ -109,7 +109,7 @@ private struct NoticeCardSheet: View {
                 fit.changed?()
             }
         }
-        .scrollBounceBehavior(.basedOnSize)
+        .dshScrollBounceBehavior(.basedOnSize)
         .background(Palette.background)
         // Swiped away: as 取消 (a no-op once a button has answered).
         .onDisappear(perform: swiped)

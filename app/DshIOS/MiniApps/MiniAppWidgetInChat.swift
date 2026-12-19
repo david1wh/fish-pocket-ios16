@@ -71,7 +71,9 @@ struct MiniAppWidgetInChat: View {
 }
 
 private struct MiniAppWidgetAtWork: View {
-    let live: MiniAppWidgetLive
+    @ObservedObject var live: MiniAppWidgetLive
+    /// iOS 16 兼容：@Observable 的 ScrollWatch 改为 ObservableObject，视图需要显式订阅。
+    @StateObject private var scrollWatch = ScrollWatch.shared
     /// Whether it is in, or near, the part of the conversation that shows. A conversation keeps every
     /// row it has drawn, so a widget with a ticking text far up the page would go on ticking for as
     /// long as the conversation is open. Its views stay as they are: taking them down far away and
@@ -149,7 +151,7 @@ private struct MiniAppWidgetAtWork: View {
         func body(content: Content) -> some View {
             if on {
                 content
-                    .environment(\.miniAppWidgetTicks, near && !ScrollWatch.shared.scrolling)
+                    .environment(\.miniAppWidgetTicks, near && !scrollWatch.scrolling)
                     .onGeometryChange(for: Bool.self) { proxy in
                         // Outside a scroll view (a sheet that shows one widget) it is simply there.
                         proxy.bounds(of: .scrollView)?.insetBy(dx: 0, dy: -MiniAppWidgetAtWork.margin).intersects(CGRect(origin: .zero, size: proxy.size)) ?? true
@@ -174,13 +176,13 @@ private struct MiniAppWidgetAtWork: View {
 /// Whether something is being scrolled by hand. The main run loop is in its tracking mode from the
 /// touch that starts a scroll until the scroll has come to rest, so watching it enter and leave that
 /// mode says so without anything measured on each frame.
-@MainActor @Observable
-final class ScrollWatch {
+@MainActor
+final class ScrollWatch: ObservableObject {
     static let shared = ScrollWatch()
-    private(set) var scrolling = false
-    @ObservationIgnored private var tracking = false
-    @ObservationIgnored private var left: CFTimeInterval = 0
-    @ObservationIgnored private var settling = false
+    @Published private(set) var scrolling = false
+    private var tracking = false
+    private var left: CFTimeInterval = 0
+    private var settling = false
     /// The run loop may leave the mode and come straight back between two touches of one scroll:
     /// only having stayed out this long counts as the end.
     private static let rest: CFTimeInterval = 0.2
@@ -241,15 +243,15 @@ private struct MiniAppWidgetFitted<Content: View>: View {
 
 /// One widget at one size, drawn for as long as a chat shows it. Every card of the same app shares
 /// it: a long conversation may link to an app ten times, and its script still runs once.
-@MainActor @Observable
-final class MiniAppWidgetLive {
+@MainActor
+final class MiniAppWidgetLive: ObservableObject {
     let widget: MiniAppWidgetInfo
     let size: String
-    private(set) var picture: MiniAppWidgetPicture?
-    private(set) var failed = false
-    @ObservationIgnored private var viewers = 0
-    @ObservationIgnored private var work: Task<Void, Never>?
-    @ObservationIgnored private static var all: [String: MiniAppWidgetLive] = [:]
+    @Published private(set) var picture: MiniAppWidgetPicture?
+    @Published private(set) var failed = false
+    private var viewers = 0
+    private var work: Task<Void, Never>?
+    private static var all: [String: MiniAppWidgetLive] = [:]
 
     private init(widget: MiniAppWidgetInfo, size: String) {
         self.widget = widget
@@ -363,7 +365,7 @@ private struct MiniAppWidgetChoices: View {
             .coordinateSpace(.named(Self.space))
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .scrollIndicators(.hidden)
-            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+            .dshScrollBounceBehavior(.basedOnSize, axes: .horizontal)
             .mask {
                 HStack(spacing: 0) {
                     Rectangle()
@@ -375,7 +377,7 @@ private struct MiniAppWidgetChoices: View {
             // The one picked in sight, as the chat shows it, after another is picked, and when the row
             // gets narrower than it was (a Duo half-opened under it).
             .onAppear { row.scrollTo(picked) }
-            .onChange(of: picked) { withAnimation(.snappy) { row.scrollTo(picked) } }
+            .onChange(of: picked) { withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { row.scrollTo(picked) } }
             .onChange(of: width) { row.scrollTo(picked) }
         }
         .fixedSize(horizontal: false, vertical: true)

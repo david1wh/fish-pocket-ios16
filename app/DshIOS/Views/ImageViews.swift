@@ -285,7 +285,7 @@ struct ImageViewer: View {
     @Environment(\.dismiss) private var dismiss
     /// The conversation the picture is in; nil where there is no draft to add to.
     @Environment(\.sessionModel) private var model
-    @Environment(AppModel.self) private var app: AppModel?
+    @Environment(\.dshAppModel) private var app: AppModel?
     @State private var marking = false
     @State private var scale: CGFloat = 1
     @State private var lastScale: CGFloat = 1
@@ -299,11 +299,11 @@ struct ImageViewer: View {
                 .scaleEffect(scale)
                 .offset(offset)
                 .gesture(
-                    MagnifyGesture()
-                        .onChanged { scale = max(1, min(6, lastScale * $0.magnification)) }
+                    MagnificationGesture()
+                        .onChanged { value in scale = max(1, min(6, lastScale * value)) }
                         .onEnded { _ in
                             lastScale = scale
-                            if scale == 1 { withAnimation(.snappy) { offset = .zero }; lastOffset = .zero }
+                            if scale == 1 { withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { offset = .zero }; lastOffset = .zero }
                         }
                         .simultaneously(with: DragGesture()
                             .onChanged { value in
@@ -316,14 +316,14 @@ struct ImageViewer: View {
                             }
                             .onEnded { value in
                                 if scale <= 1 {
-                                    if value.translation.height > 120 { dismiss() } else { withAnimation(.snappy) { offset = .zero } }
+                                    if value.translation.height > 120 { dismiss() } else { withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { offset = .zero } }
                                 } else {
                                     lastOffset = offset
                                 }
                             })
                 )
                 .onTapGesture(count: 2) {
-                    withAnimation(.snappy) {
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
                         if scale > 1 { scale = 1; offset = .zero } else { scale = 2.5 }
                     }
                     lastScale = scale

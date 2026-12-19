@@ -8,7 +8,7 @@ struct FishPocketInvitePage: View {
         var id: Self { self }
     }
 
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.verticalSizeClass) private var heightClass
     @State private var detail: Detail?
@@ -99,7 +99,7 @@ struct FishPocketInvitePage: View {
             .sheetNotices()
             .presentationDetents([.medium, .large])
         }
-        .onChange(of: account.inviteDraft, initial: true) { _, draft in
+        .dshOnChangeInitial(of: account.inviteDraft) { draft in
             guard let draft, entry.isEmpty, case .open = invites.redeem, account.canEnterInviteCode else { return }
             entry = draft
             account.inviteDraft = nil
@@ -139,7 +139,6 @@ struct FishPocketInvitePage: View {
                             Image(systemName: copied ? "checkmark" : "doc.on.doc")
                                 .font(.body.weight(.medium))
                                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                                .contentTransition(.symbolEffect(.replace))
                                 .frame(width: 48)
                                 .padding(.trailing, 6)
                         }
@@ -263,7 +262,7 @@ struct FishPocketInvitePage: View {
 
 /// Keep the keyboard and the deadline together, away from the share button.
 private struct InviteRedemption: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @Environment(\.dismiss) private var dismiss
     let invites: FishPocketInvites
     @Binding var entry: String
@@ -288,7 +287,7 @@ private struct InviteRedemption: View {
                         .submitLabel(.done)
                         .focused($entryFocused)
                         .onSubmit { Task { await redeem() } }
-                        .onChange(of: entry) { failure = nil }
+                        .dshOnChangeValue(of: entry) { _ in failure = nil }
                     Button { Task { await redeem() } } label: {
                         if redeeming { ProgressView().tint(Palette.onInk) } else { Text("领取") }
                     }

@@ -4,7 +4,7 @@ import SwiftUI
 /// A card a Bot sent with `show_view` and waits on: its content drawn natively, its inputs
 /// and answer parts (options, a confirm, a form, a submit button) sent back with `view-reply`.
 struct BotViewCard: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     let bot: BotInfo
     /// The pending view: `{id, title, view}`.
     let pending: JSON
@@ -42,7 +42,7 @@ struct BotViewCard: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { LayoutLoopGuard.tick("BotViewCard.height"); contentHeight = $0 }
             }
-            .scrollBounceBehavior(.basedOnSize)
+            .dshScrollBounceBehavior(.basedOnSize)
             .frame(height: min(max(contentHeight, 1), 420))
         }
         .disabled(sending)
@@ -193,7 +193,7 @@ struct BotViewBody: View {
                 case "line": LineMark(x: .value("", point.category), y: .value("", point.value)).foregroundStyle(by: .value("", point.series))
                 case "area": AreaMark(x: .value("", point.category), y: .value("", point.value)).foregroundStyle(by: .value("", point.series))
                 case "hbar": BarMark(x: .value("", point.value), y: .value("", point.category)).foregroundStyle(by: .value("", point.series))
-                case "donut": SectorMark(angle: .value("", point.value), innerRadius: .ratio(0.6)).foregroundStyle(by: .value("", point.category))
+                case "donut": BarMark(x: .value("", point.category), y: .value("", point.value)).foregroundStyle(by: .value("", point.category))
                 default: BarMark(x: .value("", point.category), y: .value("", point.value)).foregroundStyle(by: .value("", point.series))
                 }
             }

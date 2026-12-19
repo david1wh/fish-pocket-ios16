@@ -22,7 +22,7 @@ struct MiniAppWidgetEntryView: View {
         case .picture(let picture):
             MiniAppWidgetPictureView(picture: picture, size: entry.size)
                 .widgetURL(picture.home)
-                .containerBackground(for: .widget) { picture.background }
+                .background(picture.background)
         case .choose(let any):
             // Before iOS 18 the system does not ask which one when a widget is placed.
             MiniAppWidgetNote(symbol: "square.grid.2x2", title: "我的小组件",
@@ -90,7 +90,7 @@ private struct MiniAppWidgetNote: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(MiniAppWidgetPictureView.margin)
-        .containerBackground(for: .widget) { Rectangle().fill(MiniAppWidgetColor.paper) }
+        .background(Rectangle().fill(MiniAppWidgetColor.paper))
         .modifier(Tap(url: widget.map { DshLink.app($0.app, widget: failed ? $0.key : nil).url }))
     }
 

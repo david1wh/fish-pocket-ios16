@@ -52,7 +52,7 @@ enum FishPocketGate {
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             let host = ClosingHost(rootView: AnyView(EmptyView()))
             host.closed = { continuation.resume() }
-            host.rootView = AnyView(FishPocketGateSheet { [weak host] in host?.dismiss(animated: true) }.environment(app))
+            host.rootView = AnyView(FishPocketGateSheet { [weak host] in host?.dismiss(animated: true) }.dshAppEnvironment(app))
             host.modalPresentationStyle = .pageSheet
             top.present(host, animated: true)
         }
@@ -108,7 +108,7 @@ extension NameCheck {
 /// The Fish Pocket page as `FishPocketGate` shows it: it closes itself once the account can be
 /// used, so the user is back where they were.
 private struct FishPocketGateSheet: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     let close: () -> Void
 
     private var ready: Bool { app.fishPocket.signedIn && !app.fishPocket.phoneRequired }

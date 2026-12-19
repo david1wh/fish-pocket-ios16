@@ -1,5 +1,5 @@
 import Foundation
-import Observation
+import Combine
 
 /// One provider's models in the catalog.
 struct ModelGroup: Identifiable {
@@ -27,7 +27,7 @@ struct CommandRow: Identifiable, Hashable {
 /// opening a conversation used to read every one of them again, on the engine's one thread, in
 /// front of whatever the person did next.
 @MainActor
-final class EngineCatalogs {
+final class EngineCatalogs: ObservableObject {
     /// One value and the revision (`app.revision(…)`) it was read at; callers at the same revision
     /// share a read that is out.
     @MainActor
@@ -100,8 +100,7 @@ extension AppModel {
 /// sets itself (a pick in a conversation, the 默认模型 page, 一键全部使用 Fish Pocket) is not in
 /// doubt and is shown at once (`adoptDefault`).
 @MainActor
-@Observable
-final class ModelCatalog {
+final class ModelCatalog: ObservableObject  {
     typealias Selection = (provider: String, model: String, effort: String?)
 
     static let shared = ModelCatalog()
@@ -111,21 +110,21 @@ final class ModelCatalog {
     static let quiet: Duration = .milliseconds(800)
 
     /// Providers in the app's order (`ComposerContext.ordered`).
-    private(set) var groups: [ModelGroup] = []
+    @Published private(set) var groups: [ModelGroup] = []
     /// Providers whose model list failed to load (`failures`), shown with a retry.
-    private(set) var failures: [(id: String, name: String, message: String)] = []
-    private(set) var defaultSelection: Selection?
-    private(set) var loaded = false
-    private var reads = 0
+    @Published private(set) var failures: [(id: String, name: String, message: String)] = []
+    @Published private(set) var defaultSelection: Selection?
+    @Published private(set) var loaded = false
+    @Published private var reads = 0
     var loading: Bool { reads > 0 }
 
     /// The connection that asked last: one replaced since (an engine restart) no longer writes here.
-    @ObservationIgnored private weak var asker: AppModel?
+    private weak var asker: AppModel?
     /// The answer parsed into what is shown; the same answer again changes nothing on screen.
-    @ObservationIgnored private var shown: JSON?
+    private var shown: JSON?
     /// A default read that differs from the one shown, not yet known to hold.
-    @ObservationIgnored private var pending: Selection?
-    @ObservationIgnored private var settling: Task<Void, Never>?
+    private var pending: Selection?
+    private var settling: Task<Void, Never>?
 
     private init() {}
 
@@ -244,11 +243,10 @@ final class ModelCatalog {
 /// connection's shared catalogs (`EngineCatalogs`, `ModelCatalog`, the settings mirror); each
 /// follows its engine event.
 @MainActor
-@Observable
-final class ComposerContext {
-    private(set) var commands: [CommandDescriptor] = []
+final class ComposerContext: ObservableObject  {
+    @Published private(set) var commands: [CommandDescriptor] = []
     /// The `/` catalog has been read for this conversation: it is read when first wanted.
-    private(set) var commandsLoaded = false
+    @Published private(set) var commandsLoaded = false
     /// The model catalog: the app's one copy, so a page that opens has it already.
     private var models: ModelCatalog { .shared }
     /// Providers in the app's order: Fish Pocket, the DeepSeek account, DeepSeek official, then the rest.
@@ -258,9 +256,9 @@ final class ComposerContext {
     var catalogDefault: (provider: String, model: String, effort: String?)? { models.defaultSelection }
     var catalogLoaded: Bool { models.loaded }
     var catalogLoading: Bool { models.loading }
-    private(set) var permissionOptions: [(value: String, name: String)] = []
+    @Published private(set) var permissionOptions: [(value: String, name: String)] = []
     /// `ui-conversation.busyEnter` (C-141): what Send does while the agent runs; steer unless set to queue.
-    private(set) var busyEnter = "steer"
+    @Published private(set) var busyEnter = "steer"
 
     /// What a conversation page needs as it opens; the `/` catalog waits until it is wanted.
     func load(app: AppModel) async {

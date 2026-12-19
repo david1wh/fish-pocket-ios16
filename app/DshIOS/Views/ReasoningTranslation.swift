@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 
 /// The official 思考过程翻译 plugin (`@deepseek-ai/dsh-experimental-cot-translation-bundle`)
 /// in the native reasoning sheet. Its web half registers on the chat's reasoning body;
@@ -6,23 +7,22 @@ import SwiftUI
 /// while the plugin is enabled. The Host keeps every result in the session, so reopening
 /// reuses it; the summary row and the session stay in the original language.
 @MainActor
-@Observable
-final class ReasoningTranslation {
+final class ReasoningTranslation: ObservableObject  {
     /// The accepted service and language with the request limit; nil while the plugin is off.
-    private(set) var setup: (provider: String, targetLanguage: String, maxTextChars: Int)?
+    @Published private(set) var setup: (provider: String, targetLanguage: String, maxTextChars: Int)?
     /// The reasoning with every translated fragment in place, the rest as written.
-    private(set) var text = ""
-    private(set) var pending = false
-    private(set) var failed = false
+    @Published private(set) var text = ""
+    @Published private(set) var pending = false
+    @Published private(set) var failed = false
 
-    @ObservationIgnored private let sessionId: String
-    @ObservationIgnored private let client: EngineClient
-    @ObservationIgnored private var fragments: [Fragment] = []
-    @ObservationIgnored private var cache: [String: String] = [:]
-    @ObservationIgnored private var worker: Task<Void, Never>?
+    private let sessionId: String
+    private let client: EngineClient
+    private var fragments: [Fragment] = []
+    private var cache: [String: String] = [:]
+    private var worker: Task<Void, Never>?
     /// Bumped by `cancel()`: a run whose number is stale has been called off.
-    @ObservationIgnored private var generation = 0
-    @ObservationIgnored private var source = (text: "", running: false)
+    private var generation = 0
+    private var source = (text: "", running: false)
 
     init(sessionId: String, client: EngineClient) {
         self.sessionId = sessionId
@@ -154,7 +154,7 @@ final class ReasoningTranslation {
 /// Above the reasoning while the plugin is on: switch between translation and original,
 /// the request under way, and a failure with 重试. Failed shows the original.
 struct ReasoningTranslationBar: View {
-    let translation: ReasoningTranslation
+    @ObservedObject var translation: ReasoningTranslation
     @Binding var original: Bool
 
     var body: some View {

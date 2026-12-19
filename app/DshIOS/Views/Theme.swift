@@ -351,8 +351,8 @@ extension View {
         frame(minWidth: size, minHeight: size)
             .contentShape(Rectangle())
             // A pointer (iPad): the area lights up as it passes.
-            .contentShape(.hoverEffect, RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .hoverEffect(.highlight)
+            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            
     }
 
     /// The reading column of a wide window, centred. A phone is narrower: nothing changes there.
@@ -409,7 +409,7 @@ extension View {
     /// The same button, for a view its presenter closes.
     func closeButton(action: @escaping () -> Void) -> some View {
         toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .navigationBarTrailing) {
                 Button(action: action) { Image(systemName: "xmark") }
                     .accessibilityLabel("关闭")
             }
@@ -783,7 +783,7 @@ private struct FocusTap: UIViewRepresentable {
 private struct DockReport: ViewModifier {
     /// The fallback edge of a tab's pages rather than a dock of its own.
     var edge = false
-    @Environment(BottomDocks.self) private var docks: BottomDocks?
+    @Environment(\.dshBottomDocks) private var docks: BottomDocks?
     @State private var id = UUID()
 
     func body(content: Content) -> some View {

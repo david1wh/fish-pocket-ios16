@@ -1,6 +1,6 @@
 import Foundation
-import Observation
 import SwiftUI
+import Combine
 
 /// A Platform notification the user has not been shown yet (a credited bonus,
 /// an announcement). 0.2.2-rc.3 replaced `account/getUnnotifiedBonuses` with
@@ -33,35 +33,34 @@ struct AccountNotification: Identifiable, Hashable {
 /// Platform password or web cookies: sign-in happens on Platform's own page
 /// in a browser this app cannot read.
 @MainActor
-@Observable
-final class AccountModel {
+final class AccountModel: ObservableObject  {
     /// The engine build this client speaks for; account methods require it in `client`.
     static let clientVersion = "0.2.2-rc.5"
 
-    @ObservationIgnored private let client: EngineClient
-    @ObservationIgnored private let mux: StreamMux
+    private let client: EngineClient
+    private let mux: StreamMux
 
     /// The latest `AccountView`: `status`, `links`, `attempt`.
-    private(set) var view: JSON?
-    private(set) var streamFailed = false
+    @Published private(set) var view: JSON?
+    @Published private(set) var streamFailed = false
     /// `nil` while loading; then `{status:"ready", value}` or `{status:"failed"}`.
-    private(set) var profile: JSON?
-    private(set) var balance: JSON?
+    @Published private(set) var profile: JSON?
+    @Published private(set) var balance: JSON?
     /// Unread Platform notifications, newest first; one card shows at a time.
-    private(set) var notifications: [AccountNotification] = []
+    @Published private(set) var notifications: [AccountNotification] = []
     /// One-shot shell notice: a toast line.
-    var toast: String?
+    @Published var toast: String?
 
-    @ObservationIgnored private var watchTask: Task<Void, Never>?
-    @ObservationIgnored private var detailsGeneration = 0
-    @ObservationIgnored private var initializedAttempt: String?
+    private var watchTask: Task<Void, Never>?
+    private var detailsGeneration = 0
+    private var initializedAttempt: String?
     /// Cards already reported as displayed, so one is not reported twice.
-    @ObservationIgnored private var reported: Set<String> = []
+    private var reported: Set<String> = []
     /// Cards the user closed: a read that still lists one does not bring it back.
-    @ObservationIgnored private var dismissed: Set<String> = []
-    @ObservationIgnored private var pollTask: Task<Void, Never>?
+    private var dismissed: Set<String> = []
+    private var pollTask: Task<Void, Never>?
     /// Seconds between reads (`nextPollAfterSeconds`); the web starts from ten minutes.
-    @ObservationIgnored private var pollInterval: Double = 600
+    private var pollInterval: Double = 600
 
     init(client: EngineClient, mux: StreamMux) {
         self.client = client

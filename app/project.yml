@@ -2,9 +2,8 @@ name: DshIOS
 options:
   bundleIdPrefix: com.wsw
   deploymentTarget:
-    iOS: "17.0"
-    # The watch app (DshWatch): what an iPhone on iOS 17 pairs with.
-    watchOS: "10.0"
+    iOS: "16.1"
+    # iOS 16.1: Live Activity (ActivityKit) requires 16.1; the watch app (DshWatch) was removed for the iOS 16 build.
   createIntermediateGroups: true
   # The String Catalogs' source language: the UI is written in Chinese (Shared/Localizable.xcstrings).
   developmentLanguage: zh-Hans
@@ -34,7 +33,9 @@ settings:
     # The app's bundle ID; its extensions and the watch app add a suffix to it. These settings are the
     # mainland China app's (its ICP filing names this ID); the international app's targets replace
     # them with the GlobalEdition group below.
-    DSH_BUNDLE_ID: com.wsw.dsh-ios
+    # iOS 16 build: its own bundle ID, App Group and URL scheme so it can be installed
+    # alongside the App Store edition (TrollStore installs do not replace it).
+    DSH_BUNDLE_ID: com.wsw.fishpocket.ios16
     # The app's App Store id (AppStoreApp.swift): its page, where people rate it, the share poster's QR code.
     DSH_APP_STORE_ID: "6830703602"
     # Which edition this build is (Core/Edition.swift). `cn`, the mainland
@@ -47,24 +48,27 @@ settings:
     # The name under the icon (also the share sheet's, the widgets' and the watch app's), and the main
     # icon set (the watch app has one of the same name). The international app's are its own, so the
     # two can be told apart on one home screen; docs/design/brand/make-icons.py draws AppIconGlobal.
-    DSH_DISPLAY_NAME: Fish Pocket
+    DSH_DISPLAY_NAME: Fish Pocket 16
     DSH_APP_ICON: AppIcon
     # The launch screen's mark, which the engine start-up screen keeps in place (AppStoreApp.launchMark):
     # the main icon with rounded corners, drawn for each edition by the same script.
     DSH_LAUNCH_MARK: LaunchMark
     # The container the app and the widget extension share (widget snapshot). Rename it with the bundle ID.
-    DSH_APP_GROUP: group.com.wsw.dsh-ios
+    DSH_APP_GROUP: group.com.wsw.fishpocket.ios16
     # The app's link scheme (Shared/DshLink.swift): every link the app makes uses it, the widgets and
     # the share extension open the app with it. A side-by-side test build takes its own, or its links
     # can land in the installed app.
-    DSH_URL_SCHEME: fishpocket
+    DSH_URL_SCHEME: fishpocket16
     # The scheme before `fishpocket`, still registered so old links open the app: home-screen icons
     # (`scheme=dsh`), Shortcuts, NFC automations, links in old chats. The app never makes one.
     # A side-by-side test build sets it empty, or it takes `dsh://` links from the installed app.
-    DSH_LEGACY_URL_SCHEME: dsh
+    # Empty in the iOS 16 build: `dsh://` stays with the App Store edition.
+    DSH_LEGACY_URL_SCHEME: ""
     # Keeps the build machine's home directory out of __FILE__ in the C sources (native/git,
     # WebRTC's RTC_CHECK) of the builds that leave this Mac.
     DSH_MACRO_PREFIX_MAP: -fmacro-prefix-map=$(SRCROOT:dir:standardizepath)=.
+    # Large SwiftUI bodies: allow the type checker more time (original bodies pass on Xcode 27; this is headroom).
+    OTHER_SWIFT_FLAGS: ["$(inherited)", "-Xfrontend", "-solver-expression-time-threshold=5000"]
   configs:
     # Debug builds share one compilation cache, Xcode's own default one. Release (Xcode Cloud's
     # archives) compiles without it.
@@ -88,7 +92,7 @@ settingGroups:
     DSH_BUNDLE_ID: com.wsw.fishpocket.global
     DSH_APP_STORE_ID: "6841116721"
     DSH_EDITION: global
-    DSH_DISPLAY_NAME: Fish Pocket Global
+    DSH_DISPLAY_NAME: Fish Pocket 16 Global
     DSH_APP_ICON: AppIconGlobal
     DSH_LAUNCH_MARK: LaunchMarkGlobal
     DSH_APP_GROUP: group.com.wsw.fishpocket.global
@@ -108,6 +112,8 @@ targetTemplates:
         excludes:
           - "MiniApps/MiniAppExamples/**"
           - "KuroWorkshopRenderer/**"
+          # iOS 17+ String Catalog; iOS 16 uses the xx.lproj/AppShortcuts.strings files instead.
+          - "AppShortcuts.xcstrings"
       - path: DshIOS/KuroWorkshopRenderer
         type: folder
         buildPhase: resources
@@ -210,8 +216,7 @@ targetTemplates:
       - target: DshMiniAppWidgets${edition}
       # 系统分享面板里的 Fish Pocket：别的 App 分享的内容进新对话或某个 Bot 的输入框。
       - target: DshShare${edition}
-      # The watch app rides inside the iPhone app and is installed with it.
-      - target: DshWatch${edition}
+      # The watch app (DshWatch) is not bundled in the iOS 16 build.
     preBuildScripts:
       # The mainland edition's release build writes the service's code into the metadata of the
       # pictures it hands on (Views/AIMark.swift). Without FISH_POCKET_CONTENT_PRODUCER those would
@@ -301,6 +306,10 @@ targetTemplates:
         # 所以第二句写明数据会随对话发出去（docs/native-services.md §6.2.1）。
         # iOS 17 起读日历必须要 full access，没有只读档。
         NSCalendarsFullAccessUsageDescription: 让智能体按你的要求查看和安排日程，你允许过的 Mini App 也可以读取日程。智能体读到的日程内容会随对话发送给你选择的模型服务商。
+        # iOS 16 及更早读取日历需要旧的权限键（iOS 17 起改为 FullAccess）。
+        NSCalendarsUsageDescription: 让智能体按你的要求查看和安排日程，你允许过的 Mini App 也可以读取日程。智能体读到的日程内容会随对话发送给你选择的模型服务商。
+        # iOS 16 及更早读写提醒需要旧的权限键（iOS 17 起改为 FullAccess）。
+        NSRemindersUsageDescription: 让智能体按你的要求查看和创建提醒。为回答你的问题，相关提醒内容会随对话发送给你选择的模型服务商。
         # Mini App 的「添加日程」：只要能添加，系统编辑页由用户点「添加」才存（MiniAppPermissions.swift）。
         NSCalendarsWriteOnlyAccessUsageDescription: 让 Mini App 把日程添加到你的日历。每次都会先打开系统的日程编辑页，你点「添加」才会存。
         # 本机能力「提醒」。同样的理由：第二句是产品选择，不是硬性要求。
@@ -543,6 +552,7 @@ targetTemplates:
       - path: ShareExtension
       - path: Shared/ShareInbox.swift
       - path: Shared/DshLink.swift
+      - path: Shared/IOS16Compat.swift
       # Its strings live in the app's catalog: scripts/sync-strings.sh collects them with the app's.
       - path: Shared/Localizable.xcstrings
     info:
@@ -580,32 +590,6 @@ targetTemplates:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(DSH_BUNDLE_ID).Share
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
-  # The watch app: draws the snapshot the phone sends over WatchConnectivity (DshIOS/WatchLink.swift)
-  # and sends back approvals and 「继续」. No engine, no network of its own.
-  Watch:
-    type: application
-    platform: watchOS
-    sources:
-      - path: Watch
-      - path: WatchShared
-    info:
-      path: Watch/Info.plist
-      properties:
-        CFBundleDisplayName: $(DSH_DISPLAY_NAME)
-        CFBundleDevelopmentRegion: en
-        CFBundleLocalizations: [zh-Hans, zh-Hant, en, es, ja, ko]
-        CFBundleShortVersionString: $(MARKETING_VERSION)
-        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        WKApplication: true
-        WKCompanionAppBundleIdentifier: $(DSH_BUNDLE_ID)
-    settings:
-      base:
-        # Must start with the iPhone app's bundle ID.
-        PRODUCT_BUNDLE_IDENTIFIER: $(DSH_BUNDLE_ID).watchkitapp
-        ASSETCATALOG_COMPILER_APPICON_NAME: $(DSH_APP_ICON)
-        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
-        # Archived inside the iPhone app, not as a product of its own.
-        SKIP_INSTALL: YES
 targets:
   # The mainland China edition: the project settings above.
   DshIOS:
@@ -618,10 +602,6 @@ targets:
     templates: [MiniAppWidgets]
   DshShare:
     templates: [Share]
-  DshWatch:
-    templates: [Watch]
-    # Its own shared scheme, to build and run it alone on a watch simulator.
-    scheme: {}
   # The international edition: the same targets with the GlobalEdition settings. Archive the
   # `DshIOSGlobal` scheme for「Fish Pocket Global」.
   DshIOSGlobal:
@@ -640,10 +620,6 @@ targets:
       groups: [GlobalEdition]
   DshShareGlobal:
     templates: [Share]
-    settings:
-      groups: [GlobalEdition]
-  DshWatchGlobal:
-    templates: [Watch]
     settings:
       groups: [GlobalEdition]
   # The engine's filesystem view (native/root): libc's path functions, and libSystem re-exported.

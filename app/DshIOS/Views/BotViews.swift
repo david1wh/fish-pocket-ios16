@@ -13,7 +13,7 @@ enum BotRoute: Hashable, Codable {
 /// Bot is doing, and the large ones blink and fidget at rest; the rest stay still, so a long
 /// page does not run dozens of animations.
 struct BotAvatar: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     let bot: BotInfo?
     /// Shown by its first character when the Bot is not on the team (any more).
     var name: String?
@@ -88,7 +88,7 @@ enum BotPicture {
 
 /// A group chat's face: its own photo, or two members overlapping.
 struct RoomAvatar: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     let room: RoomInfo
     var size: CGFloat = 40
 
@@ -205,7 +205,7 @@ extension BotModel {
 
 /// The Bot page: the team's Bots and group chats, or the way to switch the feature on.
 struct BotHomeView: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @Environment(\.dynamicTypeSize) private var typeSize
     let openDrawer: (() -> Void)?
     /// The chat beside the list, where they are side by side; nil where a row pushes its chat.
@@ -250,9 +250,9 @@ struct BotHomeView: View {
         // The notice before the first Bot chat (`Wellbeing`, the mainland edition).
         .onAppear { Wellbeing.shared.offerNotice() }
         .toolbar {
-            if let openDrawer { ToolbarItem(placement: .topBarLeading) { DrawerButton(action: openDrawer) } }
+            if let openDrawer { ToolbarItem(placement: .navigationBarLeading) { DrawerButton(action: openDrawer) } }
             if team.status == .ready {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Menu {
                         Button { creating = .bot } label: { Label("新建 Bot", systemImage: "person.badge.plus") }
                         Button { creating = .room } label: { Label("新建群聊", systemImage: "person.2") }
@@ -362,7 +362,7 @@ struct BotHomeView: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .tabEdgesSoftened()
-        .searchable(text: $query, isPresented: $searchActive, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "搜索 Bot、群聊和聊天记录")
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "搜索 Bot、群聊和聊天记录")
         .textInputAutocapitalization(.never)
         .autocorrectionDisabled()
     }
@@ -451,7 +451,7 @@ struct BotHomeView: View {
         if hiddenCount > 0 {
             Section {
                 Button(showHidden ? String(localized: "收起已隐藏的") : String(localized: "显示 \(hiddenCount) 个已隐藏的")) {
-                    withAnimation(.snappy) { showHidden.toggle() }
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { showHidden.toggle() }
                 }
                 .font(.footnote)
                 .foregroundStyle(Palette.secondary)
@@ -613,7 +613,7 @@ struct BotHomeView: View {
 
 /// Shown until the plugin answers: switch it on, or say why the pages cannot open.
 struct BotSetupView: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
 
     var body: some View {
         let team = app.botTeam
@@ -642,7 +642,7 @@ struct BotSetupView: View {
             .readableWidth()
         }
         .safeAreaInset(edge: .bottom) { action.padding(.horizontal, 20).padding(.bottom, 12).background(Palette.background) }
-        .onChange(of: team.status) { _, status in if status == .ready { Haptics.success() } }
+        .dshOnChangeValue(of: team.status) { status in if status == .ready { Haptics.success() } }
     }
 
     @ViewBuilder
@@ -690,7 +690,7 @@ struct BotSetupView: View {
 
 /// A look for a Bot without a photo: one of the characters in one of the team's colours.
 struct BotLookPicker: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     /// A character's id; anything else (a photo, the app's mascot): none of these is picked.
     @Binding var shape: String?
     @Binding var color: String?
@@ -738,27 +738,36 @@ struct BotLookPreview: View {
     let color: String?
     var mood = BotMood.idle
     @State private var poke = 0
+    /// iOS 16：phaseAnimator 用一次 pop 状态替代（shape/color 变化时弹一下）。
+    @State private var popped = false
 
     var body: some View {
         Button { Haptics.tap(); poke += 1 } label: {
             BotMark(character: BotCharacter.named(shape) ?? BotCharacter.all[0], color: BotInk.color(color) ?? Palette.secondary, size: 104,
                     mood: mood, lively: true, seed: shape ?? "", poke: poke)
-                .phaseAnimator([false, true], trigger: [shape, color]) { mark, popped in
-                    mark.scaleEffect(popped ? 1.14 : 1).rotationEffect(.degrees(popped ? -9 : 0))
-                } animation: { popped in
-                    popped ? .spring(response: 0.16, dampingFraction: 0.7) : .spring(response: 0.42, dampingFraction: 0.42)
-                }
+                .scaleEffect(popped ? 1.14 : 1)
+                .rotationEffect(.degrees(popped ? -9 : 0))
+                .animation(popped ? .spring(response: 0.16, dampingFraction: 0.7) : .spring(response: 0.42, dampingFraction: 0.42), value: popped)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 12)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityHidden(true)
+        .dshOnChangeValue(of: shape) { _ in pop() }
+        .dshOnChangeValue(of: color) { _ in pop() }
+    }
+
+    private func pop() {
+        popped = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
+            popped = false
+        }
     }
 }
 
 struct BotCreateSheet: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var role = ""
@@ -866,15 +875,15 @@ struct BotCreateSheet: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .saveToolbar(canSave: !name.trimmingCharacters(in: .whitespaces).isEmpty, saving: saving, cancel: { dismiss() }) { create() }
                 .onAppear { if color == nil { color = team.colorKeys.filter { !["charcoal", "graphite", "black", "gray", "brown"].contains($0) }.randomElement() } }
-                .onChange(of: name) { refused.remove(.bot) }
-                .onChange(of: role) { refused.remove(.botRole) }
-                .onChange(of: instructions) { refused.remove(.botInstructions) }
-                .onChange(of: brief) { refused.remove(.botBrief) }
+                .dshOnChangeValue(of: name) { _ in refused.remove(.bot) }
+                .dshOnChangeValue(of: role) { _ in refused.remove(.botRole) }
+                .dshOnChangeValue(of: instructions) { _ in refused.remove(.botInstructions) }
+                .dshOnChangeValue(of: brief) { _ in refused.remove(.botBrief) }
                 .confirmationDialog(replacing.map { String(localized: "换成「\($0.name)」？") } ?? "", isPresented: Binding(get: { replacing != nil }, set: { if !$0 { replacing = nil } }), titleVisibility: .visible, presenting: replacing) { template in
                     Button("换掉已填的内容") { apply(template) }
                     Button("取消", role: .cancel) {}
                 } message: { _ in Text("名字、负责什么、工作说明和第一件事会换成模板里的。") }
-                .onChange(of: photo) { _, item in
+                .dshOnChangeValue(of: photo) { item in
                     guard let item else { return }
                     Task {
                         defer { photo = nil }
@@ -887,13 +896,13 @@ struct BotCreateSheet: View {
                         picture = url
                     }
                 }
-                .onChange(of: refused) { old, new in
+                .dshOnChange(of: refused) { old, new in
                     // To the first text turned down; the role is in the name's section.
                     guard new.count > old.count, let first = Self.order.first(where: new.contains) else { return }
                     withAnimation { scroller.scrollTo(first == .botRole ? NameCheck.Kind.bot : first, anchor: .top) }
                 }
                 // Onto a line that is not Fish Pocket (mainland edition), as in the model list.
-                .onChange(of: model) { old, new in
+                .dshOnChange(of: model) { old, new in
                     if reverting { reverting = false; return }
                     let line = { (ref: String?) in ref?.split(separator: "/", maxSplits: 1).first.map(String.init) }
                     guard let to = line(new) else { return }
@@ -942,7 +951,7 @@ struct BotCreateSheet: View {
             .padding(.horizontal, 20)
             .padding(.vertical, 2)
         }
-        .scrollClipDisabled()
+        .dshScrollClipDisabled()
     }
 
     private func pick(_ template: BotTemplate) {
@@ -1022,7 +1031,7 @@ struct BotCreateSheet: View {
 
 /// A new group: who is in it, who takes plain messages first, and what to start with.
 struct RoomCreateSheet: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var members: [String] = []
@@ -1087,9 +1096,9 @@ struct RoomCreateSheet: View {
                 .navigationTitle("新建群聊")
                 .navigationBarTitleDisplayMode(.inline)
                 .saveToolbar(canSave: (2...12).contains(members.count), saving: saving, cancel: { dismiss() }) { create() }
-                .onChange(of: name) { refused.remove(.group) }
-                .onChange(of: first) { refused.remove(.groupBrief) }
-                .onChange(of: refused) { old, new in
+                .dshOnChangeValue(of: name) { _ in refused.remove(.group) }
+                .dshOnChangeValue(of: first) { _ in refused.remove(.groupBrief) }
+                .dshOnChange(of: refused) { old, new in
                     // To the first text turned down.
                     guard new.count > old.count, let first = [NameCheck.Kind.group, .groupBrief].first(where: new.contains) else { return }
                     withAnimation { scroller.scrollTo(first, anchor: .top) }

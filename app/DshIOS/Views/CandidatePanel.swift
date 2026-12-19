@@ -14,14 +14,14 @@ enum Candidate {
 /// The keyboard leaves little room, so it holds a few two-line results and hands
 /// the rest to 「全部」; deleting the trigger character leaves it.
 struct CandidatePanel: View {
-    let model: SessionModel
-    let context: ComposerContext
+    @ObservedObject var model: SessionModel
+    @ObservedObject var context: ComposerContext
     let hit: TriggerHit
     let pick: (Candidate) -> Void
     let showAll: () -> Void
     /// What a hardware Return does while the panel is up, kept current as the rows change.
     let onReturn: (ReturnChoice) -> Void
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @Environment(\.botComposer) private var bot
     @State private var references: [Row] = []
     @State private var searched = false
@@ -84,7 +84,7 @@ struct CandidatePanel: View {
         .padding(.vertical, 2)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Palette.grouped, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .onChange(of: rows.map(\.id) + [String(hit.trigger), String(searched)], initial: true) {
+        .dshOnChangeInitial(of: rows.map(\.id) + [String(hit.trigger), String(searched)]) { _ in
             if let first = rows.first { onReturn(.pick(first.candidate)) }
             else { onReturn(hit.trigger == "/" || searched ? .send : .wait) }
         }
@@ -232,8 +232,8 @@ struct CandidateRowView: View {
 /// Every candidate with a search field: the panel's 「全部」 and the ＋ tray's
 /// 指令 and 引用 pages. A folder's chevron searches inside it.
 struct CandidateList: View {
-    let model: SessionModel
-    let context: ComposerContext
+    @ObservedObject var model: SessionModel
+    @ObservedObject var context: ComposerContext
     let trigger: Character
     /// The commands that only open a draft are listed when nothing precedes them.
     var leading = true
@@ -242,12 +242,12 @@ struct CandidateList: View {
     @State private var quoted: Bool
     @State private var references: [CandidatePanel.Row] = []
     @State private var searched = false
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @Environment(\.botComposer) private var bot
 
     init(model: SessionModel, context: ComposerContext, trigger: Character, query: String = "", quoted: Bool = false, leading: Bool = true, pick: @escaping (Candidate) -> Void) {
-        self.model = model
-        self.context = context
+        _model = ObservedObject(wrappedValue: model)
+        _context = ObservedObject(wrappedValue: context)
         self.trigger = trigger
         self.leading = leading
         self.pick = pick
@@ -317,8 +317,8 @@ extension TriggerHit: Identifiable {
 
 /// The panel's 「全部」 as a sheet.
 struct CandidateSheet: View {
-    let model: SessionModel
-    let context: ComposerContext
+    @ObservedObject var model: SessionModel
+    @ObservedObject var context: ComposerContext
     let hit: TriggerHit
     let pick: (Candidate) -> Void
     @Environment(\.dismiss) private var dismiss
@@ -335,7 +335,7 @@ struct CandidateSheet: View {
 /// Attachments waiting in the composer (C-106): image thumbnails and file cards
 /// with their upload state; a failed card retries on tap, ✕ removes, a picture opens full screen.
 struct AttachmentRail: View {
-    let composer: ComposerModel
+    @ObservedObject var composer: ComposerModel
     /// The picture open full screen, read from its private copy.
     @State private var viewing: Viewed?
     @State private var opening: UUID?
@@ -367,7 +367,7 @@ struct AttachmentRail: View {
                     .padding(.top, 4)
                     .padding(.trailing, 4)
                 }
-                .onChange(of: composer.attachments.count) { old, new in
+                .dshOnChange(of: composer.attachments.count) { old, new in
                     if new > old, let last = composer.attachments.last { withAnimation { proxy.scrollTo(last.id, anchor: .trailing) } }
                 }
             }

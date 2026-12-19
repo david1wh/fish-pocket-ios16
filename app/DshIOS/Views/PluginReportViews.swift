@@ -3,7 +3,7 @@ import SwiftUI
 /// 举报插件: what is wrong with a market plugin, sent to Fish Pocket for review; then its number, and
 /// the offer to switch the plugin off while it is reviewed.
 struct PluginReportSheet: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @Environment(\.dismiss) private var dismiss
     let entry: StoreEntry
     let market: String?
@@ -142,7 +142,7 @@ struct PluginReportSheet: View {
                 log: log
             )
             Haptics.success()
-            withAnimation(.snappy(duration: 0.25)) { receipt = sent }
+            withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) { receipt = sent }
         } catch {
             failure = (error as? LocalizedError)?.errorDescription ?? String(localized: "提交失败，请稍后再试。")
         }

@@ -3,7 +3,7 @@ import SwiftUI
 /// What the whole Bot team shares: connectors, capabilities, keys, the mailbox, and how much
 /// it has used. Each Bot's own page switches these on or off for it.
 struct BotTeamSettingsView: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @State private var releasing: JSON?
 
     var body: some View { statsBody.statsPage("team-settings") }
@@ -132,7 +132,7 @@ struct BotTeamSettingsView: View {
 /// The model a new Bot starts on: the one new sessions start on, or one the team picks. Also
 /// opened from 模型设置 → 默认模型.
 struct DefaultBotModelPage: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
 
     var body: some View {
         let team = app.botTeam
@@ -159,7 +159,7 @@ struct DefaultBotModelPage: View {
 /// The model the automatic memory review runs on: each Bot's own (a group's, its keeper's), or
 /// one the team picks for all of them.
 struct MemoryReviewModelPage: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
 
     var body: some View {
         let team = app.botTeam
@@ -189,7 +189,7 @@ struct MemoryReviewModelPage: View {
 
 /// The team's capability library: MCP servers, skills and packs a Bot can be given.
 struct BotCapabilitiesPage: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @State private var adding = false
 
     var body: some View {
@@ -255,7 +255,7 @@ struct BotCapabilityRow: View {
 struct BotCapabilityEditor: View {
     enum Kind: String, CaseIterable, Identifiable { case mcp, skill, pack; var id: String { rawValue } }
 
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @Environment(\.dismiss) private var dismiss
     let original: JSON?
     @State private var name = ""
@@ -377,7 +377,7 @@ struct BotCapabilityEditor: View {
 
 /// Keys the Bots use in their shell as `$DSH_SECRET_NAME`; the app never reads a value back.
 struct BotSecretsPage: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @State private var editing: JSON?
     @State private var adding = false
 
@@ -430,7 +430,7 @@ struct IdentifiedJSON: Identifiable {
 
 /// Add a key, or change who may use one (and replace its value).
 private struct BotSecretSheet: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @Environment(\.dismiss) private var dismiss
     let original: JSON?
     @State private var name = ""
@@ -491,7 +491,7 @@ private struct BotSecretSheet: View {
 
 /// Mailboxes the Bots can read and send from (IMAP and SMTP with an app password).
 struct BotMailPage: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @State private var adding = false
     @State private var recipient = ""
 
@@ -567,7 +567,7 @@ struct BotMailPage: View {
 }
 
 private struct MailAccountSheet: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @Environment(\.dismiss) private var dismiss
     @State private var address = ""
     @State private var password = ""

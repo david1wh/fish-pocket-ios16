@@ -3,7 +3,7 @@ import SwiftUI
 /// The model, its reasoning level and the permission a remote session runs with: what the
 /// agent on the computer offers, changed there.
 struct RemoteOptionsSheet: View {
-    let model: RemoteSessionModel
+    @ObservedObject var model: RemoteSessionModel
     @Environment(\.dismiss) private var dismiss
 
     private var modelSelection: String? { model.state?.selections["model"] ?? nil }
@@ -105,8 +105,8 @@ struct RemoteOptionsSheet: View {
 /// Where a remote session lives: its agent, its computer, its folder. The system's own
 /// grouped list, as the pages of 设置 are.
 struct RemoteInfoSheet: View {
-    let model: RemoteSessionModel
-    @Environment(AppModel.self) private var app
+    @ObservedObject var model: RemoteSessionModel
+    @EnvironmentObject private var app: AppModel
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -160,7 +160,7 @@ struct RemoteInfoSheet: View {
 
 /// The files the loaded turns changed, each with its diff: the workbench's 改动 for a remote session.
 struct RemoteChangesSheet: View {
-    let model: RemoteSessionModel
+    @ObservedObject var model: RemoteSessionModel
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -239,7 +239,7 @@ private struct RemoteDirectoryPage: View {
     let root: String
     let path: String
     let title: String
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @State private var entries: [RemoteFileEntry]?
     @State private var failure: String?
     @State private var query = ""

@@ -7,7 +7,7 @@ import SwiftUI
 /// Volcengine is chosen without a key; `onReady` then runs once a working service is set up.
 struct VoiceInputSettingsPage: View {
     var onReady: (() -> Void)?
-    @State private var preferences = VoicePreferences.shared
+    @StateObject private var preferences = VoicePreferences.shared
     @State private var checking = false
     @State private var status: Status?
 
@@ -49,7 +49,7 @@ struct VoiceInputSettingsPage: View {
                 }
             }
             .groupedRow()
-            .onChange(of: preferences.source) { status = nil }
+            .dshOnChangeValue(of: preferences.source) { _ in status = nil }
 
             if preferences.source == .deepseek {
                 Section {
@@ -206,8 +206,8 @@ struct VolcKeySection: View {
     /// above (`VoiceService`), so it is not asked twice.
     var choosesRoute = true
     var onReady: (() -> Void)?
-    @Environment(AppModel.self) private var app
-    @State private var speech = VolcSpeech.shared
+    @EnvironmentObject private var app: AppModel
+    @StateObject private var speech = VolcSpeech.shared
     @State private var draft = ""
     @State private var checking = false
     @State private var status: Status?
@@ -246,7 +246,7 @@ struct VolcKeySection: View {
             case .ownKey: ownKey
             }
         }
-        .onChange(of: speech.route) { status = nil }
+        .dshOnChangeValue(of: speech.route) { _ in status = nil }
 
         Section {
             Button {
@@ -385,7 +385,7 @@ struct VolcKeySection: View {
             }
         }
         .groupedRow()
-        .onChange(of: speech.resource) { status = nil }
+        .dshOnChangeValue(of: speech.resource) { _ in status = nil }
     }
 
     /// The voices list has TTS 3.0 voices too; the default is a 2.0 one, so this is only for those.
@@ -484,11 +484,11 @@ struct VolcKeySection: View {
 /// user, and its voice. DeepSeek has voices of its own; Volcengine speaks in the call's voice and
 /// is reached the way calls are. Below, where voice messages may be sent (`VoiceMessageSections`).
 struct ReadAloudSettingsPage: View {
-    @State private var preferences = VoicePreferences.shared
-    @State private var reading = ReadAloud.shared
-    @State private var speech = VolcSpeech.shared
+    @StateObject private var preferences = VoicePreferences.shared
+    @StateObject private var reading = ReadAloud.shared
+    @StateObject private var speech = VolcSpeech.shared
     @State private var callVoice = CallVoice.chosen
-    @State private var preview = VoicePreview.shared
+    @StateObject private var preview = VoicePreview.shared
 
     var body: some View { statsBody.statsPage("read-aloud") }
 
@@ -549,12 +549,12 @@ struct ReadAloudSettingsPage: View {
         .ownServiceGate(onOwnKey)
         .navigationTitle("朗读和语音消息")
         .navigationBarTitleDisplayMode(.inline)
-        .onChange(of: preferences.readingVoice) { ReadAloud.shared.stop() }
-        .onChange(of: preferences.readingSource) {
+        .dshOnChangeValue(of: preferences.readingVoice) { _ in ReadAloud.shared.stop() }
+        .dshOnChangeValue(of: preferences.readingSource) { _ in
             ReadAloud.shared.stop()
             preview.stop()
         }
-        .onChange(of: callVoice) { CallVoice.chosen = callVoice }
+        .dshOnChangeValue(of: callVoice) { _ in CallVoice.chosen = callVoice }
         .onDisappear {
             ReadAloud.shared.stop()
             preview.stop()
@@ -607,7 +607,7 @@ enum MicrophoneAccess {
     enum State { case granted, denied, undecided }
 
     static var state: State {
-        switch AVAudioApplication.shared.recordPermission {
+        switch dshRecordPermission() {
         case .granted: .granted
         case .denied: .denied
         default: .undecided
@@ -615,6 +615,6 @@ enum MicrophoneAccess {
     }
 
     static func request() async -> Bool {
-        await AVAudioApplication.requestRecordPermission()
+        await dshRequestRecordPermission()
     }
 }

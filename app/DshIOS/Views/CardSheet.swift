@@ -57,7 +57,7 @@ private struct CardSheetModifier<Item: Identifiable, Card: View>: ViewModifier {
     /// A card from UIKit is up or still on its way down: an ordinary sheet waits for it, as
     /// UIKit presents only one at a time.
     @State private var cardUp = false
-    @Environment(AppModel.self) private var app: AppModel?
+    @Environment(\.dshAppModel) private var app: AppModel?
 
     func body(content: Content) -> some View {
         if CardSheet.throughUIKit {
@@ -98,7 +98,7 @@ private struct CardSlot<Item: Identifiable, Card: View>: ViewModifier {
     /// The item whose card goes up through UIKit over what covers this page (`CardLayer`).
     @State private var over: Item.ID?
     @State private var anchor = CardAnchor()
-    @Environment(AppModel.self) private var app: AppModel?
+    @Environment(\.dshAppModel) private var app: AppModel?
 
     func body(content: Content) -> some View {
         content
@@ -123,7 +123,7 @@ private struct CardSlot<Item: Identifiable, Card: View>: ViewModifier {
                 // Taken down with the page it stood on: over this page now, as a sheet.
                 gone: { id in if over == id { over = nil; place(item) } }
             ))
-            .onChange(of: item?.id, initial: true) { _, id in
+            .dshOnChangeInitial(of: item?.id) { id in
                 // Nothing up to take down first (or never got up): straight to the new one.
                 if !up || id == nil { place(item) }
             }
@@ -421,7 +421,7 @@ private struct CardRoot<Card: View>: View {
     var body: some View {
         card
             .environment(\.cardSheetSizing, sizing)
-            .environment(app)
+            .dshAppEnvironment(app)
             .environment(\.sessionModel, environment.sessionModel)
             .environment(\.fileLinkScope, environment.fileLinkScope)
             .environment(\.fileMentions, environment.fileMentions)

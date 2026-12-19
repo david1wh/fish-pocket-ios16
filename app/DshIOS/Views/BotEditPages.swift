@@ -3,7 +3,7 @@ import SwiftUI
 
 /// One text of a Bot or a group, edited on its own page: 保存 in the bar, the keyboard up.
 struct BotTextPage: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @Environment(\.dismiss) private var dismiss
     let title: LocalizedStringKey
     let value: String
@@ -50,7 +50,7 @@ struct BotTextPage: View {
         .navigationBarTitleDisplayMode(.inline)
         .saveToolbar(canSave: canSave(trimmed, over: over), saving: saving) { commit(trimmed) }
         .onAppear { text = value; focused = true }
-        .onChange(of: text) { refused = false }
+        .dshOnChangeValue(of: text) { _ in refused = false }
     }
 
     private func canSave(_ trimmed: String, over: Bool) -> Bool {
@@ -82,7 +82,7 @@ struct BotTextPage: View {
 
 /// What the Bot may do without asking: DSH's permission presets.
 struct BotPermissionPage: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     let botId: String
     @State private var saving: String?
     @State private var confirmingFullAccess = false
@@ -136,7 +136,7 @@ struct BotPermissionPage: View {
 
 /// A Bot's look: a photo of its own, or its colour behind its initial.
 struct BotAppearanceSheet: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @Environment(\.dismiss) private var dismiss
     let botId: String
     @State private var photo: PhotosPickerItem?
@@ -202,7 +202,7 @@ struct BotAppearanceSheet: View {
                 .navigationTitle("头像")
                 .navigationBarTitleDisplayMode(.inline)
                 .closeButton(dismiss)
-                .onChange(of: photo) { _, item in
+                .dshOnChangeValue(of: photo) { item in
                     guard let item else { return }
                     Task {
                         defer { photo = nil }

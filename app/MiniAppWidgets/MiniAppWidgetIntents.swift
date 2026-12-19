@@ -7,6 +7,7 @@ import Foundation
 /// On an iOS 26 simulator a widget gets nothing of what was chosen, and asks which to show: the system
 /// looks the type up by the team that signed it, and a simulator build has none. Sign it to try one
 /// there (`codesign -f -s <development identity> --preserve-metadata=entitlements,identifier`).
+@available(iOS 17.0, *)
 struct MiniAppWidgetEntity: AppEntity {
     static var typeDisplayRepresentation: TypeDisplayRepresentation = "小组件"
     static var defaultQuery = MiniAppWidgetQuery()
@@ -39,6 +40,7 @@ struct MiniAppWidgetEntity: AppEntity {
     }
 }
 
+@available(iOS 17.0, *)
 struct MiniAppWidgetQuery: EntityStringQuery {
     /// One for every id, whether it is there or not: to the system a missing one was never chosen, and
     /// the widget would ask which to show instead of saying that its own is gone.
@@ -58,6 +60,7 @@ struct MiniAppWidgetQuery: EntityStringQuery {
 
 /// A placed widget's settings: which one it shows. Its name and its parameter's name are kept by the
 /// home screen: renaming either loses what the person chose.
+@available(iOS 17.0, *)
 struct MiniAppWidgetChoice: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "我的小组件"
     static var description = IntentDescription("选择显示哪个 Mini App 的小组件。")

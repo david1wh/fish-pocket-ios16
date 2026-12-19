@@ -24,8 +24,8 @@ struct ModelSearchList: View {
     }
 
     let target: Target
-    let context: ComposerContext
-    @Environment(AppModel.self) private var app
+    @ObservedObject var context: ComposerContext
+    @EnvironmentObject private var app: AppModel
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
     @State private var unfolded: Set<String> = []
@@ -37,7 +37,7 @@ struct ModelSearchList: View {
 
     init(model: SessionModel, context: ComposerContext) {
         self.target = .session(model)
-        self.context = context
+        _context = ObservedObject(wrappedValue: context)
     }
 
     init(target: Target, context: ComposerContext) {
@@ -77,7 +77,7 @@ struct ModelSearchList: View {
         .navigationTitle(isDefault ? String(localized: "新会话的默认模型") : String(localized: "选择模型"))
         .navigationBarTitleDisplayMode(.inline)
         // Signing in from the page pushed here comes back to the new list.
-        .onChange(of: app.modelCatalogRevision) {
+        .dshOnChangeValue(of: app.modelCatalogRevision) { _ in
             Task { await context.loadCatalog(app: app) }
         }
         // What Fish Pocket's models cost, under their names.
@@ -127,7 +127,7 @@ struct ModelSearchList: View {
             if !open {
                 Button {
                     Haptics.select()
-                    withAnimation(.snappy(duration: 0.2)) { _ = unfolded.insert(line.id) }
+                    withAnimation(.spring(response: 0.2, dampingFraction: 0.85)) { _ = unfolded.insert(line.id) }
                 } label: {
                     Text("显示全部 \(line.models.count) 个")
                         .font(.subheadline).foregroundStyle(Palette.secondary)
@@ -274,7 +274,7 @@ struct ModelSearchList: View {
             pick(choice, effort: isCurrent(choice) ? selection?.effort : choice.defaultEffort)
         } else {
             Haptics.select()
-            withAnimation(.snappy(duration: 0.2)) { opened = choice.id }
+            withAnimation(.spring(response: 0.2, dampingFraction: 0.85)) { opened = choice.id }
         }
     }
 
@@ -353,8 +353,8 @@ struct ModelSearchList: View {
 /// Bot's page push it; `CatalogModelSheet` wraps it for a Bot chat's menu.
 struct CatalogModelPage: View {
     let target: ModelSearchList.Target
-    @Environment(AppModel.self) private var app
-    @State private var context = ComposerContext()
+    @EnvironmentObject private var app: AppModel
+    @StateObject private var context = ComposerContext()
 
     var body: some View { statsBody.statsPage("model-picker") }
 

@@ -3,7 +3,7 @@ import SwiftUI
 /// The sheet: what was shared on top, then where it goes: 新对话 first, then the Bots and the
 /// group chats in the Bot page's order. A tap opens the app there.
 struct ShareView: View {
-    let model: ShareModel
+    @ObservedObject var model: ShareModel
     /// The app's ink, as in the app: an extension does not take `NSAccentColorName` by itself.
     static let ink = Color("AccentColor")
 
@@ -91,7 +91,7 @@ struct ShareView: View {
 
 /// What was shared: the first picture or a symbol, and a line or two saying what it is.
 private struct SharedPreview: View {
-    let model: ShareModel
+    @ObservedObject var model: ShareModel
 
     var body: some View {
         HStack(spacing: 12) {

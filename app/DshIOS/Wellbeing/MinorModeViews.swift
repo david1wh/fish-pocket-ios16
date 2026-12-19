@@ -4,7 +4,7 @@ import SwiftUI
 /// page behind their passcode (the day's limit on the whole app, the night, the last seven days,
 /// blocked Bots, the help card's alerts).
 struct MinorModePage: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @State private var unlocked = false
     @State private var settingUp = false
     @State private var newPasscode = false
@@ -82,7 +82,7 @@ struct MinorModePage: View {
                 }
             }
         }
-        .onChange(of: entry) { _, code in
+        .dshOnChangeValue(of: entry) { code in
             guard code.count == 4 else { return }
             if wellbeing.checks(code) {
                 Haptics.success()
@@ -339,7 +339,7 @@ private struct PasscodeChangePage: View {
         }
         .navigationTitle("修改密码")
         .navigationBarTitleDisplayMode(.inline)
-        .onChange(of: again) { _, value in
+        .dshOnChangeValue(of: again) { value in
             guard value.count == 4, value == code else { return }
             Wellbeing.shared.changePasscode(code)
             Haptics.success()
@@ -382,7 +382,7 @@ struct PasscodeField: View {
         }
         .contentShape(Rectangle())
         .onTapGesture { focused = true }
-        .onChange(of: code) { _, value in
+        .dshOnChangeValue(of: code) { value in
             let digits = String(value.filter(\.isNumber).prefix(4))
             if digits != value { code = digits }
             if digits.count == 4, putsAwayKeyboard { focused = false }

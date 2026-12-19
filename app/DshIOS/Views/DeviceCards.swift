@@ -1,5 +1,6 @@
 import SwiftUI
 import MapKit
+import Combine
 
 /// The cards under a call that ran native commands (`device …` in bash, or a listed device tool):
 /// what a command did (the event it added, the places it found, the route), where a capability
@@ -242,11 +243,11 @@ private struct PermissionCard: View {
 /// Where each capability the permission cards are about stands now. Shared, so a card can tell
 /// which of its turn's other refusals are fixed too (`DeviceContinue`), and every card about one
 /// capability changes the moment any of them learns something new.
-@MainActor @Observable
-final class CapabilityStates {
+@MainActor
+final class CapabilityStates: ObservableObject  {
     static let shared = CapabilityStates()
-    private var permissions: [String: CapabilityPermission] = [:]
-    private var policies: [String: DshWritePolicy] = [:]
+    @Published private var permissions: [String: CapabilityPermission] = [:]
+    @Published private var policies: [String: DshWritePolicy] = [:]
 
     /// What iOS says at once when it can, otherwise the last answer; before the first answer the
     /// few it answers only later (alarms, health, notifications) are taken to be as the refusal
@@ -280,7 +281,7 @@ final class CapabilityStates {
             policies[refusal.capability] = DshNativeWritePolicyFor(refusal.capability)
         } else if let capability = NativeCapability.named(refusal.capability) {
             let now = await CapabilityAccess.status(of: capability)
-            withAnimation(.snappy) { permissions[refusal.capability] = now }
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { permissions[refusal.capability] = now }
         }
     }
 }

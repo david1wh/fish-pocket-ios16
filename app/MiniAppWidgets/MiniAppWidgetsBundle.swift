@@ -12,17 +12,14 @@ struct MiniAppWidgetsBundle: WidgetBundle {
 
 struct MiniAppWidget: Widget {
     var body: some WidgetConfiguration {
-        let widget = AppIntentConfiguration(kind: MiniAppWidgetFiles.kind, intent: MiniAppWidgetChoice.self, provider: MiniAppWidgetProvider()) { entry in
+        // iOS 16 兼容：AppIntentConfiguration（iOS 17+）改为 StaticConfiguration + TimelineProvider，
+        // 不能挑选显示哪个 Mini App 小组件，显示索引里的第一个（iOS 17+ 的交互能力降级，见 IOS16_ADAPTATION.md）。
+        StaticConfiguration(kind: MiniAppWidgetFiles.kind, provider: MiniAppWidgetProvider()) { entry in
             MiniAppWidgetEntryView(entry: entry)
         }
         .configurationDisplayName("我的小组件")
         .description("你的 Mini App 自带的小组件。")
         .supportedFamilies(Self.families)
-        // The margins are the picture's own (`MiniAppWidgetPictureView.margin`), the same everywhere.
-        .contentMarginsDisabled()
-        // Asks which one as soon as it is placed; before iOS 18 the empty widget says how to choose.
-        if #available(iOS 18.0, *) { return widget.promptsForUserConfiguration() }
-        return widget
     }
 
     private static var families: [WidgetFamily] {
@@ -61,29 +58,33 @@ struct MiniAppWidgetEntry: TimelineEntry {
     var size = CGSize.zero
 }
 
-struct MiniAppWidgetProvider: AppIntentTimelineProvider {
+struct MiniAppWidgetProvider: TimelineProvider {
     func placeholder(in context: Context) -> MiniAppWidgetEntry {
         MiniAppWidgetEntry(date: .now, content: .choose(any: true))
     }
 
-    func snapshot(for configuration: MiniAppWidgetChoice, in context: Context) async -> MiniAppWidgetEntry {
-        // In the gallery there is no choice yet: the first one that has this size stands for them.
-        let index = MiniAppWidgetIndex.read()
-        let size = Self.size(context.family)
-        let info = configuration.widget.flatMap { index.widget($0.id) } ?? (context.isPreview ? index.widgets.first { $0.layout(for: size) != nil } : nil)
-        guard let info else { return MiniAppWidgetEntry(date: .now, content: .choose(any: !index.widgets.isEmpty)) }
-        return await entries(info, index, context, atMost: 1).entries.first ?? MiniAppWidgetEntry(date: .now, content: .waiting(info))
+    func getSnapshot(in context: Context, completion: @escaping (MiniAppWidgetEntry) -> Void) {
+        Task {
+            let index = MiniAppWidgetIndex.read()
+            let size = Self.size(context.family)
+            let info = index.widgets.first { $0.layout(for: size) != nil }
+            guard let info else {
+                completion(MiniAppWidgetEntry(date: .now, content: .choose(any: !index.widgets.isEmpty)))
+                return
+            }
+            completion(await entries(info, index, context, atMost: 1).entries.first ?? MiniAppWidgetEntry(date: .now, content: .waiting(info)))
+        }
     }
 
-    func timeline(for configuration: MiniAppWidgetChoice, in context: Context) async -> Timeline<MiniAppWidgetEntry> {
-        let index = MiniAppWidgetIndex.read()
-        guard let chosen = configuration.widget else {
-            return Timeline(entries: [MiniAppWidgetEntry(date: .now, content: .choose(any: !index.widgets.isEmpty))], policy: .never)
+    func getTimeline(in context: Context, completion: @escaping (Timeline<MiniAppWidgetEntry>) -> Void) {
+        Task {
+            let index = MiniAppWidgetIndex.read()
+            guard let info = index.widgets.first else {
+                completion(Timeline(entries: [MiniAppWidgetEntry(date: .now, content: .choose(any: !index.widgets.isEmpty))], policy: .never))
+                return
+            }
+            completion(await entries(info, index, context, atMost: MiniAppWidgetLimits.moments))
         }
-        guard let info = index.widget(chosen.id) else {
-            return Timeline(entries: [MiniAppWidgetEntry(date: .now, content: .gone)], policy: .never)
-        }
-        return await entries(info, index, context, atMost: MiniAppWidgetLimits.moments)
     }
 
     private func entries(_ info: MiniAppWidgetInfo, _ index: MiniAppWidgetIndex, _ context: Context, atMost: Int) async -> Timeline<MiniAppWidgetEntry> {

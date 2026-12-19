@@ -1,6 +1,6 @@
 import Foundation
-import Observation
 import UniformTypeIdentifiers
+import Combine
 
 extension UTType {
     /// What 「导出 Bot」 writes (`docs/export-format.md`): JSON, with its own extension so an app
@@ -12,8 +12,7 @@ extension UTType {
 /// file to keep or to open in another app. The format is `docs/export-format.md`; everything is
 /// read through the calls the app's own pages use.
 @MainActor
-@Observable
-final class DataExport {
+final class DataExport: ObservableObject  {
     static let format = "fish-pocket-export"
     /// Bumped only when a field changes its meaning; added fields keep it.
     static let version = 1
@@ -25,9 +24,9 @@ final class DataExport {
         case failed(String)
     }
 
-    private(set) var phase: Phase = .idle
-    @ObservationIgnored private unowned let app: AppModel
-    @ObservationIgnored private var task: Task<Void, Never>?
+    @Published private(set) var phase: Phase = .idle
+    private unowned let app: AppModel
+    private var task: Task<Void, Never>?
 
     init(app: AppModel) { self.app = app }
 

@@ -8,8 +8,8 @@ import SwiftUI
 /// emergency contact and minor mode for a guardian to set up.
 struct BotNoticeSheet: View {
     @State private var adult: Bool?
-    @State private var name = ""
-    @State private var phone = ""
+    @State private var name = Wellbeing.shared.settings.contact?.name ?? ""
+    @State private var phone = Wellbeing.shared.settings.contact?.phone ?? ""
     @State private var path: [Step] = []
     /// Bumped by 「先选择你的年龄」: the page goes to the choice and shakes it, as the consent page does.
     @State private var ageNudge = 0
@@ -103,7 +103,7 @@ struct BotNoticeSheet: View {
     }
 
     private func showAge(_ scroller: ScrollViewProxy) {
-        withAnimation(.smooth) { scroller.scrollTo(Self.ageAnchor, anchor: .center) }
+        withAnimation(.easeInOut(duration: 0.3)) { scroller.scrollTo(Self.ageAnchor, anchor: .center) }
         ageNudge += 1
     }
 }
@@ -201,8 +201,8 @@ struct WellbeingPage: View {
 
 struct EmergencyContactPage: View {
     @Environment(\.dismiss) private var dismiss
-    @State private var name = Wellbeing.shared.settings.contact?.name ?? ""
-    @State private var phone = Wellbeing.shared.settings.contact?.phone ?? ""
+    @State private var name = ""
+    @State private var phone = ""
 
     var body: some View {
         List {
@@ -294,7 +294,7 @@ struct HelpLinesCard: View {
                 }
                 Spacer(minLength: 4)
                 Button {
-                    withAnimation(.smooth) { Wellbeing.shared.closeHelp(sessionId) }
+                    withAnimation(.easeInOut(duration: 0.3)) { Wellbeing.shared.closeHelp(sessionId) }
                 } label: {
                     Image(systemName: "xmark")
                         .font(.system(size: 12, weight: .semibold))
@@ -345,7 +345,7 @@ struct HelpLinesCard: View {
 /// Over a Bot's chat or a group while the notice is unread or the guardian blocked the Bot, and over
 /// any conversation or Mini App once minor mode's time for the day is used up, or at night.
 struct WellbeingGate: View {
-    @Environment(AppModel.self) private var app: AppModel?
+    @Environment(\.dshAppModel) private var app: AppModel?
     /// The conversation it covers; nil over a Mini App.
     var sessionId: String?
     /// A Bot's chat or a group.
@@ -451,7 +451,7 @@ struct WellbeingCallCard: View {
             Spacer(minLength: 8)
             Button {
                 Haptics.tap()
-                withAnimation(.smooth) { Wellbeing.shared.dismiss(reminder) }
+                withAnimation(.easeInOut(duration: 0.3)) { Wellbeing.shared.dismiss(reminder) }
             } label: {
                 Text("知道了")
                     .font(.subheadline.weight(.semibold))

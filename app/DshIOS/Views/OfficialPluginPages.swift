@@ -1,12 +1,12 @@
 import SwiftUI
+import Combine
 
 /// The staged form every official plugin page shares (`SettingsFormModel`, F-50):
 /// edits stay local until 保存, which writes one `settings/mutate` fenced by the
 /// revision read when the first edit was staged. A field shows the user's own value;
 /// an inherited one is its placeholder, so grey means default.
 @MainActor
-@Observable
-final class StagedForm {
+final class StagedForm: ObservableObject  {
     enum Kind { case number((Double) -> Bool), text }
 
     struct Spec {
@@ -20,12 +20,12 @@ final class StagedForm {
 
     let ns: String
     private let specs: [Spec]
-    private var drafts: [String: Draft] = [:]
-    private var baseline: Int?
-    private(set) var saving = false
-    private(set) var failed = false
+    @Published private var drafts: [String: Draft] = [:]
+    @Published private var baseline: Int?
+    @Published private(set) var saving = false
+    @Published private(set) var failed = false
     /// The first field of a refused write, for the page to scroll to.
-    private(set) var failedField: String?
+    @Published private(set) var failedField: String?
 
     init(ns: String, specs: [Spec]) {
         self.ns = ns
@@ -156,8 +156,8 @@ final class StagedForm {
 /// A field of a staged form: a settings row with the value trailing, or, for an address too
 /// long for that, stacked. Swipe or long-press resets it; clearing it does the same (F-50).
 private struct StagedField: View {
-    @Environment(AppModel.self) private var app
-    let form: StagedForm
+    @EnvironmentObject private var app: AppModel
+    @ObservedObject var form: StagedForm
     let key: String
     let title: LocalizedStringKey
     var unit: LocalizedStringKey?
@@ -202,7 +202,7 @@ private struct StagedField: View {
 /// The frame of an official page: unavailable / read-only states, 保存 in the toolbar (it pops
 /// the page), and a refused save scrolling to what went wrong.
 private struct OfficialForm<Content: View>: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     let title: LocalizedStringKey
     let available: Bool
     let dirty: Bool
@@ -237,7 +237,7 @@ private struct OfficialForm<Content: View>: View {
                     content.disabled(!app.settings.writable || saving)
                 }
             }
-            .onChange(of: failed) { _, failed in
+            .dshOnChangeValue(of: failed) { failed in
                 guard failed else { return }
                 withAnimation { proxy.scrollTo(failedField ?? Self.failure, anchor: .center) }
             }
@@ -283,8 +283,8 @@ private func integerAtLeast(_ minimum: Double) -> (Double) -> Bool {
 
 /// PC-03.
 private struct AgentLoopSettingsPage: View {
-    @Environment(AppModel.self) private var app
-    @State private var form = StagedForm(ns: "agent-loop", specs: [.init(key: "maxParallelToolCalls", kind: .number { _ in true })])
+    @EnvironmentObject private var app: AppModel
+    @StateObject private var form = StagedForm(ns: "agent-loop", specs: [.init(key: "maxParallelToolCalls", kind: .number { _ in true })])
 
     var body: some View {
         OfficialForm(title: "Agent 循环", available: app.settings.serves("agent-loop"), dirty: form.dirty, invalid: form.invalid, saving: form.saving, failed: form.failed, failedField: form.failedField, discard: form.discard, save: { await form.save(app.settings) }) {
@@ -300,7 +300,7 @@ private struct AgentLoopSettingsPage: View {
 
 /// PC-04: `pwsh-sandbox` where the Host serves it, else `bash-sandbox`.
 private struct ShellSettingsPage: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @State private var bash = Self.form("bash-sandbox")
     @State private var pwsh = Self.form("pwsh-sandbox")
 
@@ -326,8 +326,8 @@ private struct ShellSettingsPage: View {
 /// PC-01: limits, and which models the Agent may pick for subagents. One 保存 writes
 /// both namespaces, each fenced by its own revision.
 private struct SubagentSettingsPage: View {
-    @Environment(AppModel.self) private var app
-    @State private var limits = StagedForm(ns: "subagent", specs: [
+    @EnvironmentObject private var app: AppModel
+    @StateObject private var limits = StagedForm(ns: "subagent", specs: [
         .init(key: "maxDepth", kind: .number(integerAtLeast(0)), invalid: String(localized: "请输入不小于 0 的整数。")),
         .init(key: "maxActiveSubagents", kind: .number(integerAtLeast(1)), invalid: String(localized: "请输入不小于 1 的整数。")),
     ])
@@ -523,16 +523,16 @@ private struct WebSearchSettingsPage: View {
         var missing = false
     }
 
-    @Environment(AppModel.self) private var app
-    @State private var selection = StagedForm(ns: "web", specs: [.init(key: "searchProvider", kind: .text), .init(key: "fetchProvider", kind: .text)])
+    @EnvironmentObject private var app: AppModel
+    @StateObject private var selection = StagedForm(ns: "web", specs: [.init(key: "searchProvider", kind: .text), .init(key: "fetchProvider", kind: .text)])
     // The Search and Fetch APIs' own endpoints and key references are not fields of this form:
     // they belong to the configuration file and override billing, so the page only reads them.
-    @State private var api = StagedForm(ns: "web-deepseek-api", specs: [
+    @StateObject private var api = StagedForm(ns: "web-deepseek-api", specs: [
         .init(key: "count", kind: .number { $0.rounded() == $0 && (1...50).contains($0) }, invalid: String(localized: "请填 1–50 的整数；留空表示使用默认值。")),
         .init(key: "searchBilling", kind: .text),
         .init(key: "fetchBilling", kind: .text),
     ])
-    @State private var messages = StagedForm(ns: "web-search-deepseek", specs: [
+    @StateObject private var messages = StagedForm(ns: "web-search-deepseek", specs: [
         .init(key: "baseURL", kind: .text),
         .init(key: "maxUses", kind: .number(integerAtLeast(1)), invalid: String(localized: "请填正整数；留空表示使用默认值。")),
     ])

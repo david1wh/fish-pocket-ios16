@@ -163,7 +163,7 @@ struct RoomRelay: Hashable {
 
 /// A group chat: the group's own session in the conversation view.
 struct BotRoomView: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     let roomId: String
     /// See `BotChatView.selection`.
     @State private var selection: String?
@@ -198,7 +198,7 @@ struct BotRoomView: View {
                 RoomDetailView(roomId: roomId).environment(\.browserLinks, BrowserLinks(sessionId: room.sessionId, origin: app.client.origin, roomId: room.id))
                     .sheetNotices()
             }
-            .onChange(of: team.scheduleRequest) { _, request in
+            .dshOnChangeValue(of: team.scheduleRequest) { request in
                 guard request == .room(roomId) else { return }
                 team.scheduleRequest = nil
                 Task { try? await Task.sleep(for: .milliseconds(350)); detailOpen = true }
@@ -215,7 +215,7 @@ struct BotRoomView: View {
 
 /// Above a group's composer: who speaks now, and a tap to @ a member.
 private struct RoomMentions: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @Environment(\.sessionModel) private var session
     let room: RoomInfo
 
@@ -267,7 +267,7 @@ private struct RoomMentions: View {
 /// A member waits for the user to allow a tool in the group (only answerable here). While the
 /// group's automatic review weighs it, it says so; answering first settles it all the same.
 private struct RoomApprovalCard: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     let approval: JSON
     @State private var sending = false
 
@@ -329,7 +329,7 @@ private struct RoomApprovalCard: View {
 /// without progress, or a restart cut it off), or the group reached its relay limit. Continue takes
 /// it up again; a message in the group does too.
 private struct RoomPauseCard: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     let room: RoomInfo
     @State private var busy = false
 
@@ -361,12 +361,12 @@ extension View {
 }
 
 private struct OpenOtherSession: ViewModifier {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @Binding var selection: String?
     let sessionId: String
 
     func body(content: Content) -> some View {
-        content.onChange(of: selection) { _, id in
+        content.dshOnChangeValue(of: selection) { id in
             guard let id, id != sessionId else { return }
             selection = nil
             app.open(session: id)

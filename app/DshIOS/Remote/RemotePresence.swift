@@ -1,7 +1,7 @@
 import ActivityKit
 import Foundation
-import Observation
 import UIKit
+import Combine
 
 /// The sessions on a computer that the phone answers for, outside their conversations. The
 /// lock screen and the widgets read them straight from `RemoteStore`; this says a request in a
@@ -22,12 +22,14 @@ final class RemotePresence {
         observe()
     }
 
+    private var observation: AnyCancellable?
+
     private func observe() {
         guard let app else { return }
-        let (attention, requests) = withObservationTracking { (app.remote.attention, app.remote.requests) } onChange: { [weak self] in
+        observation = app.remote.dshWillChange { [weak self] in
             Task { @MainActor in self?.observe() }
         }
-        announce(attention, requests: requests, in: app)
+        announce(app.remote.attention, requests: app.remote.requests, in: app)
     }
 
     /// A request waits where the user is not looking: in the app a toast with the way there;

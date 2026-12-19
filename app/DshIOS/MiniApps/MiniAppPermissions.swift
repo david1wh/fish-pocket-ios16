@@ -9,6 +9,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 import VisionKit
 import WebKit
+import Combine
 
 /// A capability of the phone a Mini App can ask for. An app declares each in `app.json`
 /// (`permissions`, with its reason); the first time it uses one, the app's own card asks the user,
@@ -62,7 +63,7 @@ enum MiniAppPermission: String, CaseIterable, Identifiable {
         case .location: [.denied, .restricted].contains(CLLocationManager().authorizationStatus)
         case .calendar: [.denied, .restricted].contains(EKEventStore.authorizationStatus(for: .event))
         case .camera: [.denied, .restricted].contains(AVCaptureDevice.authorizationStatus(for: .video))
-        case .microphone: AVAudioApplication.shared.recordPermission == .denied
+        case .microphone: dshRecordPermission() == .denied
         case .photos: [.denied, .restricted].contains(PHPhotoLibrary.authorizationStatus(for: .addOnly))
         case .music: [.denied, .restricted].contains(MPMediaLibrary.authorizationStatus())
         case .background: false
@@ -84,14 +85,14 @@ enum MiniAppPermission: String, CaseIterable, Identifiable {
 }
 
 /// What the user answered, per app and capability, in the app's own data folder.
-@MainActor @Observable
-final class MiniAppGrants {
+@MainActor
+final class MiniAppGrants: ObservableObject  {
     static let shared = MiniAppGrants()
 
     enum Answer: String, Codable { case allowed, denied }
 
-    private(set) var answers: [String: [String: Answer]]
-    @ObservationIgnored private static let file = EnginePaths.data.appending(path: "mini-app-grants.json")
+    @Published private(set) var answers: [String: [String: Answer]]
+    private static let file = EnginePaths.data.appending(path: "mini-app-grants.json")
 
     private init() {
         answers = (try? Data(contentsOf: Self.file)).flatMap { try? JSONDecoder().decode([String: [String: Answer]].self, from: $0) } ?? [:]
@@ -266,9 +267,9 @@ enum MiniAppNative {
             default: throw refused
             }
         case .microphone:
-            switch AVAudioApplication.shared.recordPermission {
+            switch dshRecordPermission() {
             case .granted: return
-            case .undetermined: guard await AVAudioApplication.requestRecordPermission() else { throw refused }
+            case .undetermined: guard await dshRequestRecordPermission() else { throw refused }
             default: throw refused
             }
         case .photos:
@@ -309,7 +310,7 @@ enum MiniAppNative {
         }
         // The editor needs leave to add events, nothing more.
         if EKEventStore.authorizationStatus(for: .event) == .notDetermined {
-            guard (try? await EKEventStore().requestWriteOnlyAccessToEvents()) == true else {
+            guard await dshRequestEventWriteAccess() else {
                 throw MiniAppSDKError("denied", "Fish Pocket is not allowed to add events in the iOS Settings.")
             }
         }
@@ -540,9 +541,9 @@ struct MiniAppPermissionsView: View {
             .groupedRow()
         }
         .navigationTitle("miniapp.permissions")
-        .toolbarTitleDisplayMode(.inline)
+        .navigationBarTitleDisplayMode(.inline)
         .onAppear(perform: readIOS)
-        .onChange(of: scenePhase) { _, phase in if phase == .active { readIOS() } }
+        .dshOnChangeValue(of: scenePhase) { phase in if phase == .active { readIOS() } }
     }
 
     private func readIOS() {

@@ -1,7 +1,7 @@
 import Foundation
-import Observation
 import SwiftUI
 import WatchConnectivity
+import Combine
 
 /// Keeps the watch app in step with the phone: sends it the snapshot it draws
 /// (`WatchSnapshot`) whenever what it shows changes, and carries out what the
@@ -64,12 +64,14 @@ final class WatchLink: NSObject {
     }
 
     /// Re-derive on every change of what the snapshot reads (sessions, approvals, projections, balance).
+    private var observation: AnyCancellable?
+
     private func observe(_ token: Int) {
         guard let app, token == tracking else { return }
-        let next = withObservationTracking { Self.snapshot(of: app) } onChange: { [weak self] in
+        observation = app.dshWillChange { [weak self] in
             Task { @MainActor in self?.observe(token) }
         }
-        apply(next)
+        apply(Self.snapshot(of: app))
     }
 
     /// Something outside the model changed (a completion, the scene phase, the link to the watch).

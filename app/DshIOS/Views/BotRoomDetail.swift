@@ -3,7 +3,7 @@ import SwiftUI
 /// A group chat's page: its name and notice, who is in it and who speaks first,
 /// its scheduled tasks, and stopping or deleting it.
 struct RoomDetailView: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @Environment(\.dismiss) private var dismiss
     let roomId: String
     @State private var confirmingDelete = false
@@ -12,11 +12,11 @@ struct RoomDetailView: View {
     @State private var draftingGoal = false
     @State private var confirmingGoalStop = false
     @State private var avatarOpen = false
-    @State private var schedules: BotSchedules
+    @StateObject private var schedules: BotSchedules
 
     init(roomId: String) {
         self.roomId = roomId
-        _schedules = State(initialValue: BotSchedules(target: .room(roomId)))
+        _schedules = StateObject(wrappedValue: BotSchedules(target: .room(roomId)))
     }
 
     var body: some View { statsBody.statsPage("group-profile") }
@@ -235,7 +235,7 @@ struct RoomDetailView: View {
 
 /// Bots to add to a group: the team's others.
 private struct RoomAddMembersSheet: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @Environment(\.dismiss) private var dismiss
     let roomId: String
     @State private var picked: Set<String> = []

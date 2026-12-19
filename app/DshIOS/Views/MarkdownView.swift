@@ -394,7 +394,7 @@ struct LinkOpening: ViewModifier {
     @Environment(\.fileLinkScope) private var scope
     @Environment(\.browserLinks) private var browserLinks
     @State private var target: LinkTarget?
-    @State private var browser: BrowserModel?
+    @OptionalObservedObject private var browser: BrowserModel? = nil
 
     func body(content: Content) -> some View {
         content

@@ -92,7 +92,7 @@ extension View {
 private struct MiniAppExportDialog: ViewModifier {
     @Binding var app: MiniApp?
     /// Not there over the startup screen (a widget opened the app before the rest).
-    @Environment(AppModel.self) private var model: AppModel?
+    @Environment(\.dshAppModel) private var model: AppModel?
 
     func body(content: Content) -> some View {
         content.confirmationDialog(Text("导出「\(app?.name ?? "")」"),

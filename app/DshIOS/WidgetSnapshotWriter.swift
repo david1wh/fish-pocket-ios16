@@ -1,6 +1,6 @@
 import Foundation
-import Observation
 import WidgetKit
+import Combine
 
 /// Keeps the widgets' snapshot (`WidgetSnapshot`) in step with the app: rewritten
 /// shortly after what it shows changes, and confirmed every few minutes while work
@@ -43,12 +43,14 @@ final class WidgetSnapshotWriter {
         apply(Self.snapshot(of: app))
     }
 
+    private var observation: AnyCancellable?
+
     private func observe() {
         guard let app else { return }
-        let next = withObservationTracking { Self.snapshot(of: app) } onChange: { [weak self] in
+        observation = app.dshWillChange { [weak self] in
             Task { @MainActor in self?.observe() }
         }
-        apply(next)
+        apply(Self.snapshot(of: app))
     }
 
     private func apply(_ snapshot: WidgetSnapshot) {

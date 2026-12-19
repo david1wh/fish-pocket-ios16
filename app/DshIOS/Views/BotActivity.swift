@@ -4,9 +4,9 @@ import SwiftUI
 /// mark, moving for what it does, a phrase for it, and how long the turn has run. While its
 /// answer streams the mark gives way to three dots.
 struct BotActivityLine: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     let botId: String
-    let model: SessionModel
+    @ObservedObject var model: SessionModel
     @State private var arrived = false
     /// What the line shows. It follows `current` in an animation of its own, so the line's
     /// move down the page, as the reply above it grows, is not animated with it.
@@ -72,7 +72,7 @@ struct BotActivityLine: View {
         }
         .opacity(arrived ? 1 : 0)
         .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
-        .onChange(of: current, initial: true) { _, current in
+        .dshOnChangeInitial(of: current) { current in
             withAnimation(arrived ? .spring(response: 0.35, dampingFraction: 0.7) : nil) { line = current }
         }
         .task {
@@ -135,7 +135,7 @@ struct BotActivityLine: View {
 
 /// A member of a group speaking: its mark at work beside what it is doing.
 struct BotSpeakingLine: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     let bot: BotInfo
 
     var body: some View {

@@ -137,6 +137,7 @@ struct OpenMiniAppIntent: AppIntent {
 }
 
 /// The 我的应用 widget's settings: which apps it shows.
+@available(iOS 17.0, *)
 struct MiniAppsWidgetIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "Mini Apps"
     static var description = IntentDescription("选择小组件里放哪些 Mini App。")

@@ -46,6 +46,6 @@ struct MiniAppSessionsView: View {
             }
         }
         .navigationTitle("miniapp.sessions")
-        .toolbarTitleDisplayMode(.inline)
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

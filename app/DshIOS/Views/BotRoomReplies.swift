@@ -3,7 +3,7 @@ import SwiftUI
 /// A group round: what each member said, under its name and mark, with the lines in
 /// between that say what else happened (someone stopped, did not answer, waits for the user).
 struct RoomRelayView: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @Environment(\.botTimeline) private var timeline
     let relay: RoomRelay
     let running: Bool
@@ -47,7 +47,7 @@ struct RoomRelayView: View {
                 .task(id: replies.count) {
                     if let roomId, !replies.isEmpty { await team.loadModerationMarks(roomId: roomId) }
                 }
-                .onChange(of: refused, initial: true) { if refused { team.markModerated(relay: relay.call.id) } }
+                .dshOnChangeInitial(of: refused) { _ in if refused { team.markModerated(relay: relay.call.id) } }
                 // A closed round's rows do not change. The open one is read again on every team
                 // revision, and every second while its members work.
                 .task(id: relay.range == nil ? nil : team.team["revision"].double) {
@@ -327,7 +327,7 @@ struct RoomEventLine: View {
 /// One member's message in a group: its mark opens its own chat; a long press has the same
 /// actions a reply has in a Bot's own chat.
 struct RoomMessage: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @Environment(\.conversationActions) private var actions
     let bot: BotInfo?
     let name: String
@@ -410,7 +410,7 @@ struct RoomMessage: View {
 
 /// A Bot's post into the group from outside a round (it was asked to post, or reports back).
 struct RoomPostView: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @Environment(\.botTimeline) private var timeline
     let trigger: TurnTrigger
 

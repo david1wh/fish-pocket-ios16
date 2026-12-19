@@ -78,7 +78,7 @@ private struct GlobalEditionContent: View {
                 height = pageHeight - Self.bottomRoom + chrome
             }
         }
-        .scrollBounceBehavior(.basedOnSize)
+        .dshScrollBounceBehavior(.basedOnSize)
         .background {
             Backdrop()
             // Spread over the bar and the buttons, so their heights are its safe area.

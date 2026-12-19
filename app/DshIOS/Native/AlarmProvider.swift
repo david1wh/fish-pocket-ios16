@@ -1,6 +1,7 @@
 import AlarmKit
 import Foundation
 import SwiftUI
+import Combine
 
 /// alarm 能力的实现。
 ///
@@ -333,9 +334,8 @@ struct AppAlarm: Identifiable, Equatable {
 /// The app's alarms, followed for as long as the 活动 tab shows. Reading them never asks for permission:
 /// before the user allowed alarms there are none.
 @MainActor
-@Observable
-final class AppAlarms {
-    private(set) var alarms: [AppAlarm] = []
+final class AppAlarms: ObservableObject  {
+    @Published private(set) var alarms: [AppAlarm] = []
 
     func follow() async {
         guard #available(iOS 26.0, *) else { return }

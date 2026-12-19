@@ -9,7 +9,7 @@ import SwiftUI
 /// - 任务续跑 (iOS 26+, off by default): the system's continued-processing task, which only ever
 ///   runs for turns still going when the app leaves the screen.
 struct KeepAliveSection: View {
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @AppStorage(BackgroundKeeper.onDemandKey) private var onDemand = BackgroundKeeper.onDemandDefault
     @AppStorage(BackgroundKeeper.enabledKey) private var silentAudio = true
     @AppStorage(BackgroundKeeper.continuedKey) private var continuedProcessing = BackgroundKeeper.continuedDefault
@@ -48,9 +48,9 @@ struct KeepAliveSection: View {
         } footer: {
             Text([footer, app.chatAppsNote(keepingAlive: silentAudio)].compactMap { $0 }.joined(separator: "\n"))
         }
-        .onChange(of: BackgroundKeeper.usesOnDemand(onDemand)) { BackgroundKeeper.shared.settingsChanged() }
-        .onChange(of: silentAudio) { BackgroundKeeper.shared.settingsChanged() }
-        .onChange(of: continuedProcessing) { BackgroundKeeper.shared.settingsChanged() }
+        .dshOnChangeValue(of: BackgroundKeeper.usesOnDemand(onDemand)) { _ in BackgroundKeeper.shared.settingsChanged() }
+        .dshOnChangeValue(of: silentAudio) { _ in BackgroundKeeper.shared.settingsChanged() }
+        .dshOnChangeValue(of: continuedProcessing) { _ in BackgroundKeeper.shared.settingsChanged() }
     }
 
     /// 任务续跑 is on and available (BackgroundKeeper's continued task needs iOS 26).

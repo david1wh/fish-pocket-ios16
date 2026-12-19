@@ -1,8 +1,8 @@
 import CryptoKit
 import Foundation
-import Observation
 import WidgetKit
 import WebKit
+import Combine
 
 /// One app of 我的应用: a folder the agent wrote under `~/apps` (the engine's path), run full
 /// screen in a web view of its own. The mini-apps skill (engine/skills/mini-apps) is what the
@@ -157,8 +157,8 @@ struct MiniAppWidgetSpec: Hashable {
 
 /// The apps in `~/apps`, newest first by when each was made. Opening or changing one doesn't move
 /// it: the grid keeps its order, as a home screen does.
-@MainActor @Observable
-final class MiniAppStore {
+@MainActor
+final class MiniAppStore: ObservableObject  {
     static let shared = MiniAppStore()
 
     /// Where the agent writes them.
@@ -179,8 +179,8 @@ final class MiniAppStore {
         return own
     }
 
-    private(set) var apps: [MiniApp] = []
-    private(set) var loaded = false
+    @Published private(set) var apps: [MiniApp] = []
+    @Published private(set) var loaded = false
 
     /// The apps the person made, newest first: the examples, which came with the app, and the
     /// imported ones left out. What every count of their Mini Apps counts.
@@ -224,8 +224,8 @@ final class MiniAppStore {
 
     /// The scans started, and the last one applied: one started before another that has been
     /// applied read the folders as they were earlier, and is dropped.
-    private var scans = 0
-    private var applied = 0
+    @Published private var scans = 0
+    @Published private var applied = 0
 
     /// What a scan read: the apps, newest first, and the widget's list of them.
     private struct Scan: Sendable {
@@ -298,7 +298,7 @@ final class MiniAppStore {
     func delete(_ app: MiniApp) async {
         MiniAppBackground.shared.stop(app.id)
         try? FileManager.default.removeItem(at: app.folder)
-        try? await WKWebsiteDataStore.remove(forIdentifier: app.dataStoreId)
+        await WKWebsiteDataStore.dshRemove(forIdentifier: app.dataStoreId)
         MiniAppGrants.shared.forget(app.id)
         MiniAppPin.shared.forget(app.id)
         await MiniAppAgent.shared.forget(app.id)

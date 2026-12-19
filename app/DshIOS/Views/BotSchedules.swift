@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 
 /// Whose tasks a schedule section lists: a Bot's own chat or a group chat.
 enum BotScheduleTarget: Equatable {
@@ -24,18 +25,27 @@ enum BotScheduleTarget: Equatable {
 /// The scheduled tasks of a Bot or a group, read from ds-bot. Owned by the page that shows
 /// them, which also presents the new-task sheet: a section's modifiers would go to every row.
 @MainActor
-@Observable
-final class BotSchedules {
+final class BotSchedules: ObservableObject  {
+    /// iOS 16 兼容：转发子模型的变化（@Observable 的细粒度追踪换成 ObservableObject 后的替代）。
+    private var childCancellables: [AnyCancellable] = []
+
+    func forwardChildChanges<Child: ObservableObject>(_ child: Child) {
+        dshForwardChildChanges(from: child, to: self, storage: &childCancellables)
+    }
+
     let target: BotScheduleTarget
-    private(set) var tasks: [JSON] = []
-    private(set) var available = true
+    @Published private(set) var tasks: [JSON] = []
+    @Published private(set) var available = true
     /// ds-bot can pause and resume tasks here (`canPause`: DSH keeps tasks for the whole host).
-    private(set) var canPause = false
-    private(set) var loaded = false
-    var creating = false
+    @Published private(set) var canPause = false
+    @Published private(set) var loaded = false
+    @Published var creating = false
     let catalog = ScheduleCatalog()
 
-    init(target: BotScheduleTarget) { self.target = target }
+    init(target: BotScheduleTarget) {
+        self.target = target
+        forwardChildChanges(catalog)
+    }
 
     func load(_ app: AppModel) async {
         if let value = try? await app.botTeam.call("schedules") { apply(value) } else { loaded = true }
@@ -104,8 +114,8 @@ extension View {
 /// and follows it when the chat moves to a new part. A swipe pauses or resumes one through
 /// ds-bot, which moves a task left on an earlier part to the chat's current one as it resumes.
 struct BotScheduleSection: View {
-    @Environment(AppModel.self) private var app
-    let schedules: BotSchedules
+    @EnvironmentObject private var app: AppModel
+    @ObservedObject var schedules: BotSchedules
 
     var body: some View {
         Section {
@@ -187,7 +197,7 @@ struct BotScheduleCreateSheet: View {
         }
     }
 
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @Environment(\.dismiss) private var dismiss
     let target: BotScheduleTarget
     let created: (JSON) -> Void
@@ -240,7 +250,7 @@ struct BotScheduleCreateSheet: View {
             .navigationTitle("新建定时任务")
             .navigationBarTitleDisplayMode(.inline)
             .saveToolbar(canSave: canSave, saving: saving, cancel: { dismiss() }) { save() }
-            .onChange(of: unit) { _, _ in amount = min(amount, maxAmount) }
+            .dshOnChangeValue(of: unit) { _ in amount = min(amount, maxAmount) }
         }
     }
 

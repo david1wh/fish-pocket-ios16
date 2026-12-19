@@ -1,3 +1,5 @@
+> **iOS 16.1 适配分支**：本分支把部署目标降到 iOS 16.1，可构建供 TrollStore（巨魔）/ 侧载安装的未签名 IPA。改动清单与已知降级见 [IOS16_ADAPTATION.md](IOS16_ADAPTATION.md)。
+
 <p align="center">
   <img src="docs/assets/mascot.png" width="220" alt="Fish Pocket 吉祥物：眨眼笑的鲸鱼娘大肥鱼">
 </p>

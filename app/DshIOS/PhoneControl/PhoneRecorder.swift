@@ -1,5 +1,6 @@
 import AVFoundation
 import SwiftUI
+import Combine
 
 /// Records the screen while the agent operates other apps through iCTRL, so the user can
 /// watch afterwards exactly what it did. The recording is the phone's screen as it was:
@@ -12,8 +13,8 @@ import SwiftUI
 ///   for nothing the user has not already allowed.
 /// - Files stay on this phone, keyed by session and turn; the conversation shows them under
 ///   that turn.
-@MainActor @Observable
-final class PhoneRecorder {
+@MainActor
+final class PhoneRecorder: ObservableObject  {
     static let shared = PhoneRecorder()
     static let enabledKey = "phoneControlRecording"
     static var enabled: Bool { UserDefaults.standard.object(forKey: enabledKey) as? Bool ?? true }
@@ -29,15 +30,15 @@ final class PhoneRecorder {
         let file: String
     }
 
-    private(set) var recordings: [Recording] = []
+    @Published private(set) var recordings: [Recording] = []
     /// The turn being recorded now.
-    private(set) var current: (session: String, turn: Int)?
+    @Published private(set) var current: (session: String, turn: Int)?
 
-    private var stream: StreamFile?
-    private var startedAt = Date()
-    private var request: String?
-    private var stopTask: Task<Void, Never>?
-    private var leftApp = false
+    @Published private var stream: StreamFile?
+    @Published private var startedAt = Date()
+    @Published private var request: String?
+    @Published private var stopTask: Task<Void, Never>?
+    @Published private var leftApp = false
 
     /// Long enough for any task the agent should be doing on screen.
     private static let cap: Duration = .seconds(20 * 60)

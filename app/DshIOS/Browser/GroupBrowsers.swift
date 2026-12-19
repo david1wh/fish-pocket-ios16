@@ -1,4 +1,5 @@
 import Foundation
+import Combine
 
 /// One of the browsers a group chat shows (#342): the group's own, where links tapped in the chat
 /// open, or a member's. A member speaks in a group from a hidden Session of its own there, and a
@@ -203,12 +204,11 @@ enum GroupBrowsers {
 /// Which member each of the groups' hidden Sessions is, as learnt (`GroupBrowsers.learn`, `identify`).
 /// Kept across launches: once known, a member renamed later is still known.
 @MainActor
-@Observable
-final class GroupSessionOwners {
+final class GroupSessionOwners: ObservableObject  {
     static let shared = GroupSessionOwners()
 
-    private(set) var bots: [String: String]
-    @ObservationIgnored private let defaults: UserDefaults
+    @Published private(set) var bots: [String: String]
+    private let defaults: UserDefaults
     private static let key = "dsh.browser.groupSessionBots"
 
     init(defaults: UserDefaults = .standard) {
@@ -217,7 +217,7 @@ final class GroupSessionOwners {
     }
 
     /// Titles read for Sessions the app's list has none for (`GroupBrowsers`): for this run only.
-    private var titles: [String: String] = [:]
+    @Published private var titles: [String: String] = [:]
 
     func bot(of session: String) -> String? { bots[session] }
 
@@ -246,12 +246,11 @@ final class GroupSessionOwners {
 /// switch in the browser's own menu turns it on again. Keyed by the group, not by its own Session,
 /// which changes as the group moves on to a new part.
 @MainActor
-@Observable
-final class GroupPreviews {
+final class GroupPreviews: ObservableObject  {
     static let shared = GroupPreviews()
 
     /// Read by `isShown`, so a view follows a change made elsewhere.
-    private var changes = 0
+    @Published private var changes = 0
 
     private static func key(_ roomId: String) -> String { "room:\(roomId)" }
 

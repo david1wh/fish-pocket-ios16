@@ -1,10 +1,10 @@
 import SwiftUI
+import Combine
 
 /// The Agent preset roster (`agentPresets/list`) with the display copy the web keeps
 /// for shipped presets: a preset that publishes no name is one of these.
 @MainActor
-@Observable
-final class AgentPresetCatalog {
+final class AgentPresetCatalog: ObservableObject  {
     struct Option: Identifiable, Hashable {
         let id: String
         let name: String
@@ -21,10 +21,10 @@ final class AgentPresetCatalog {
         }
     }
 
-    private(set) var options: [Option] = []
+    @Published private(set) var options: [Option] = []
     /// The new-task default the Host reports.
-    private(set) var fallback = ""
-    private(set) var codingTools = true
+    @Published private(set) var fallback = ""
+    @Published private(set) var codingTools = true
 
     var visible: [Option] { options.filter { codingTools || !$0.needsCodingTools } }
 
@@ -93,8 +93,8 @@ extension AppModel {
 /// session; once the conversation starts the Host locks it.
 struct AgentPresetChip: View {
     let sessionId: String
-    let catalog: AgentPresetCatalog
-    @Environment(AppModel.self) private var app
+    @ObservedObject var catalog: AgentPresetCatalog
+    @EnvironmentObject private var app: AppModel
     @State private var current: String?
     @State private var choosing = false
 
@@ -159,12 +159,12 @@ struct AgentPresetChip: View {
 /// is gone.
 struct ChatModeSwitch: View {
     let sessionId: String
-    let model: SessionModel
-    let catalog: AgentPresetCatalog
+    @ObservedObject var model: SessionModel
+    @ObservedObject var catalog: AgentPresetCatalog
     /// The preset picked here and not yet reported back by the session (`ConversationView`'s, which
     /// hides the mode chip in chat).
     @Binding var pending: String?
-    @Environment(AppModel.self) private var app
+    @EnvironmentObject private var app: AppModel
     @State private var switching = false
 
     static func current(_ model: SessionModel, _ catalog: AgentPresetCatalog, pending: String?) -> String {
@@ -193,7 +193,7 @@ struct ChatModeSwitch: View {
             .padding(3)
             .background(Palette.field, in: Capsule())
             .disabled(switching)
-            .animation(.snappy(duration: 0.2), value: chat)
+            .animation(.spring(response: 0.2, dampingFraction: 0.85), value: chat)
         }
     }
 
@@ -238,7 +238,7 @@ struct ChatModeSwitch: View {
 
 /// The presets with their full descriptions: a tap moves the tick and, once the Host agrees, closes.
 private struct AgentPresetSheet: View {
-    let catalog: AgentPresetCatalog
+    @ObservedObject var catalog: AgentPresetCatalog
     let chosen: String
     let select: (AgentPresetCatalog.Option) async -> Bool
     @Environment(\.dismiss) private var dismiss
