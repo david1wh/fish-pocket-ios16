@@ -160,6 +160,16 @@ jobs:
             FISH_POCKET_API_URL="" \
             build -quiet
 
+      # NodeMobile was built against a newer libc++ and imports `__libcpp_verbose_abort`,
+      # which iOS 16.1's libc++ lacks (dyld: Symbol not found at launch). Rewrite that
+      # import to `abort` via DshRoot, which re-exports libSystem.
+      - name: Patch NodeMobile for iOS 16 libc++
+        working-directory: app
+        run: |
+          APP=build/DerivedData/Build/Products/Release-iphoneos/DshIOS.app
+          python3 ../scripts/patch-nodejs-ios16.py "$APP/Frameworks/NodeMobile.framework/NodeMobile"
+          codesign --force --sign - "$APP/Frameworks/NodeMobile.framework/NodeMobile" 2>/dev/null || true
+
       - name: Package IPA
         working-directory: app
         run: |

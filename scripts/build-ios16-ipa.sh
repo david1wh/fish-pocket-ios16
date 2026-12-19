@@ -79,6 +79,12 @@ xcodebuild -project DshIOS.xcodeproj -scheme DshIOS -configuration Release \
 app_path="build/DerivedData/Build/Products/Release-iphoneos/DshIOS.app"
 [ -d "$app_path" ] || { echo "error: build product missing: $app_path" >&2; exit 1; }
 
+# 3.5) NodeMobile was built against a newer libc++ and imports `__libcpp_verbose_abort`,
+#      which iOS 16.1's libc++ lacks (dyld: Symbol not found at launch). Rewrite that
+#      import to `abort` via DshRoot, which re-exports libSystem.
+python3 "$root/scripts/patch-nodejs-ios16.py" "$app_path/Frameworks/NodeMobile.framework/NodeMobile"
+codesign --force --sign - "$app_path/Frameworks/NodeMobile.framework/NodeMobile" 2>/dev/null || true
+
 # 4) Optional ldid pseudo-sign
 # Entitlements 里的 $(DSH_APP_GROUP) 是 Xcode 构建期变量；未签名构建不会展开它，这里手动替换，
 # 否则 ldid 会把字面量写进签名，App Group（小组件、分享扩展共享数据）在设备上会失效。
