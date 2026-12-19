@@ -6,6 +6,13 @@ name: iOS 16.1 IPA (TrollStore)
 
 on:
   workflow_dispatch:
+  push:
+    branches: [ios16, main]
+    paths:
+      - ".github/workflows/ios16-ipa.yml"
+      - "app/**"
+      - "scripts/**"
+      - "engine/**"
 
 permissions:
   contents: read
