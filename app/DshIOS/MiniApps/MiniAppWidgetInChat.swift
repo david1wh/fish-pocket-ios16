@@ -151,10 +151,10 @@ private struct MiniAppWidgetAtWork: View {
         func body(content: Content) -> some View {
             if on {
                 content
-                    .environment(\.miniAppWidgetTicks, near && !scrollWatch.scrolling)
+                    .environment(\.miniAppWidgetTicks, near && !ScrollWatch.shared.scrolling)
                     .onGeometryChange(for: Bool.self) { proxy in
                         // Outside a scroll view (a sheet that shows one widget) it is simply there.
-                        proxy.bounds(of: .scrollView)?.insetBy(dx: 0, dy: -MiniAppWidgetAtWork.margin).intersects(CGRect(origin: .zero, size: proxy.size)) ?? true
+                        proxy.dshScrollViewBounds?.insetBy(dx: 0, dy: -MiniAppWidgetAtWork.margin).intersects(CGRect(origin: .zero, size: proxy.size)) ?? true
                     } action: { seen in
                         near = seen
                     }
@@ -362,7 +362,7 @@ private struct MiniAppWidgetChoices: View {
                 }
                 .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(Self.space)).maxX } action: { end = $0 }
             }
-            .coordinateSpace(.named(Self.space))
+            .coordinateSpace(name: Self.space)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .scrollIndicators(.hidden)
             .dshScrollBounceBehavior(.basedOnSize, axes: .horizontal)
@@ -377,8 +377,8 @@ private struct MiniAppWidgetChoices: View {
             // The one picked in sight, as the chat shows it, after another is picked, and when the row
             // gets narrower than it was (a Duo half-opened under it).
             .onAppear { row.scrollTo(picked) }
-            .onChange(of: picked) { withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { row.scrollTo(picked) } }
-            .onChange(of: width) { row.scrollTo(picked) }
+            .dshOnChangeValue(of: picked) { _ in withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { row.scrollTo(picked) } }
+            .dshOnChangeValue(of: width) { _ in row.scrollTo(picked) }
         }
         .fixedSize(horizontal: false, vertical: true)
     }

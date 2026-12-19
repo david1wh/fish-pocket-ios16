@@ -1102,7 +1102,7 @@ private struct LegacyBottomFollow: ViewModifier {
             content
         } else {
             content.onGeometryChange(for: Bool.self) { proxy in
-                guard let visible = proxy.bounds(of: .scrollView) else { return true }
+                guard let visible = proxy.dshScrollViewBounds else { return true }
                 return proxy.size.height - visible.maxY <= BottomFollow.threshold
             } action: { atBottom = $0 }
         }
@@ -1662,7 +1662,7 @@ private struct TimelineList: View {
         // nothing scrolls yet, so there is no place to keep, and a timeline that ends above the
         // foot of the page would open at its top.
         .onGeometryChange(for: TimelineFill.self) { proxy in
-            TimelineFill(height: proxy.size.height, room: proxy.bounds(of: .scrollView)?.height ?? 0)
+            TimelineFill(height: proxy.size.height, room: proxy.dshScrollViewBounds?.height ?? 0)
         } action: { fill in
             viewport.short = fill.room > 0 && fill.height < fill.room
             // Group rounds start short. Let the trigger above read their replies before adding rows.
@@ -1933,7 +1933,7 @@ private struct LoadOlderTrigger: View {
             // Two screens ahead: a fling covers one before the part above is drawn, and would stop at
             // the top of the rows drawn.
             .onGeometryChange(for: Bool.self) { proxy in
-                proxy.frame(in: .global).maxY > scroll.top - 2 * (proxy.bounds(of: .scrollView)?.height ?? 0)
+                proxy.frame(in: .global).maxY > scroll.top - 2 * (proxy.dshScrollViewBounds?.height ?? 0)
             } action: { near = $0 }
             // Again for each part and page: one that leaves the top near needs the next.
             .task(id: near ? [model.sessionId, drawn, model.items.first?.id] : nil) {
